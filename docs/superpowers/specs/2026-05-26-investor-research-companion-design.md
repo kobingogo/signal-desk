@@ -5,15 +5,23 @@ Status: Draft for review
 
 ## 1. Product Definition
 
-SignalDesk is an evidence-first investment research companion for self-directed investors and small investment teams.
+SignalDesk is an evidence-first investment research companion for self-directed investors and small investment teams focused on A-share industrial chains.
 
-It helps users track trusted sources, extract factual claims, attach evidence, maintain investment theses, monitor risk signals, write decision notes, and generate research digests.
+It helps users turn scattered industrial-chain signals into verifiable, trackable, and reviewable investment research leads.
+
+For the first version, SignalDesk should focus on A-share companies and a small number of mainstream sectors where industrial-chain information matters:
+
+- AI hardware
+- Semiconductors
+- Robotics
+- Commercial aerospace
+- Closely related upstream and downstream suppliers
 
 SignalDesk does not provide personalized investment advice, trade recommendations, target prices, portfolio allocation, broker execution, or automated trading.
 
 ### One-line Positioning
 
-SignalDesk helps serious individual investors and small teams make more disciplined investment decisions by connecting market events to evidence, theses, risks, and reviewable decision records.
+SignalDesk helps serious individual investors and small teams convert fragmented A-share industrial-chain information into evidence-backed research leads, thesis impact records, and reviewable decision notes.
 
 ### Core Promise
 
@@ -27,6 +35,7 @@ It helps users answer:
 - What could disconfirm my view?
 - What risks or unknowns remain?
 - What did I believe before, and why did I change my mind?
+- Has this early signal been confirmed, weakened, or disproven over time?
 
 ## 2. Product Principles
 
@@ -43,14 +52,14 @@ It helps users answer:
 
 ### Primary ICP
 
-Serious self-directed investors and micro investment teams who already do manual research.
+Serious self-directed A-share investors and micro investment teams who already do manual industrial research.
 
 Typical traits:
 
-- Track 10-100 public companies, themes, or industries.
-- Read filings, earnings call transcripts, company announcements, expert commentary, and industry news.
-- Use spreadsheets, Notion, PDFs, newsletters, or chat tools today.
-- Want more discipline around evidence, thesis tracking, and decision review.
+- Track 20-200 A-share companies, themes, or industrial-chain nodes.
+- Read filings, exchange disclosures, investor relations records, research summaries, government project announcements, recruitment changes, patents, tender documents, and industry news.
+- Use spreadsheets, Notion, PDFs, WeChat collections, broker notes, screenshots, newsletters, and chat tools today.
+- Want more discipline around signal validation, evidence tracking, thesis impact, and decision review.
 - Do not need a high-frequency trading terminal.
 
 ### Secondary Users
@@ -60,6 +69,19 @@ Typical traits:
 - Investment club members.
 - Thematic investors focused on a specific industry.
 - Founder-investors tracking competitors and public comps.
+
+### First Version Market Focus
+
+The first version should not try to cover all A-share sectors.
+
+Recommended initial sector set:
+
+1. AI hardware and computing infrastructure.
+2. Semiconductors and semiconductor equipment/materials.
+3. Robotics and embodied intelligence.
+4. Commercial aerospace and satellite chain.
+
+These sectors are suitable because they have frequent industrial-chain signals, visible policy/project information, active listed-company disclosures, and high demand for cross-source verification.
 
 ### Non-target Users
 
@@ -107,33 +129,51 @@ Useful references:
 
 The MVP should validate one core workflow:
 
-Watchlist -> Sources -> Documents -> Claims -> Evidence -> Thesis Impact -> Research Card -> Decision Note -> Weekly Digest
+Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Thesis Impact -> Research Card -> Decision Note -> Weekly Digest
 
 ### MVP Features
 
-1. Watchlist management
+1. Signal inbox
+   - Users can submit scattered industrial-chain material, including URLs, copied text, broker-note excerpts, meeting notes, screenshots converted by OCR later, and manual observations.
+   - The system extracts candidate signals and marks source type, related companies, sector, industrial-chain node, and verification status.
+   - MVP should support text and URL first. Image OCR can be added later.
+
+2. Watchlist management
    - Add companies, tickers, industries, and themes.
    - Store user-defined reasons for watching.
+   - Tag watchlist items by A-share sector and industrial-chain role.
 
-2. Trusted source management
+3. Trusted source management
    - Add source name, URL, type, credibility level, and enabled status.
-   - Start with manual URLs, RSS, filings, company pages, and selected media sources.
+   - Start with manual URLs, RSS, filings, exchange disclosures, investor relations pages, company pages, government project pages, tender pages, and selected media sources.
 
-3. Document ingestion
+4. Document ingestion
    - Ingest RSS items, manually added URLs, and copied text.
    - Store original content, source URL, fetched time, and content hash.
 
-4. Claim extraction
+5. Claim extraction
    - Use an LLM to extract factual claims from documents.
    - Validate LLM output with Zod.
    - Link each claim to evidence quotes.
 
-5. Thesis tracking
+6. Verification playbooks
+   - Generate a verification checklist based on signal type.
+   - Example signal types:
+     - customer win or supply-chain entry
+     - technical progress
+     - capacity expansion
+     - order or tender signal
+     - price change
+     - production ramp
+     - policy/project support
+     - management or organization change
+
+7. Thesis tracking
    - Users create investment theses for watchlist items.
    - A thesis states a user-owned assumption, not an AI recommendation.
    - Example: "Company X can expand margins if inference costs keep falling."
 
-6. Thesis impact mapping
+8. Thesis impact mapping
    - For each claim or event, classify impact on related theses:
      - supports
      - weakens
@@ -141,11 +181,11 @@ Watchlist -> Sources -> Documents -> Claims -> Evidence -> Thesis Impact -> Rese
      - unrelated
      - needs more evidence
 
-7. Risk and unknowns review
+9. Risk and unknowns review
    - Identify missing evidence, contradictory signals, and unresolved questions.
    - Keep risk fields separate from factual claims.
 
-8. Research card generation
+10. Research card generation
    - Generate an editable card with:
      - what changed
      - evidence
@@ -156,12 +196,12 @@ Watchlist -> Sources -> Documents -> Claims -> Evidence -> Thesis Impact -> Rese
      - next signals
      - user note area
 
-9. Decision note
+11. Decision note
    - User records their own decision or non-decision.
    - The system may help draft structure but must not decide.
    - Notes should capture rationale, evidence considered, risks accepted, and review date.
 
-10. Weekly digest export
+12. Weekly digest export
    - Export a Markdown digest for a user or small team.
    - Group by watchlist item, thesis impact, and risk severity.
 
@@ -177,8 +217,46 @@ Watchlist -> Sources -> Documents -> Claims -> Evidence -> Thesis Impact -> Rese
 - No complex team permissions.
 - No large-scale crawler.
 - No real-time market terminal.
+- No paid data-vendor integration required for MVP.
+- No attempt to access non-public or restricted information.
 
 ## 6. Core Data Objects
+
+### Signal
+
+Represents a raw industrial-chain lead before it becomes a verified research claim.
+
+Examples:
+
+- "A company may have entered a major customer's supply chain."
+- "A production line may be ramping faster than expected."
+- "A local government project may imply capacity expansion."
+- "A technical route may be shifting from one supplier category to another."
+
+Important fields:
+
+- title
+- raw content
+- source type
+- sector
+- related companies
+- industrial-chain node
+- signal type
+- first seen at
+- verification status
+- credibility score
+
+Recommended verification statuses:
+
+- unreviewed
+- early signal
+- needs corroboration
+- partially corroborated
+- company or official response found
+- formally confirmed
+- weakened
+- disproven
+- archived
 
 ### WatchlistItem
 
@@ -192,6 +270,8 @@ Important fields:
 - description
 - status
 - user rationale
+- sector tags
+- industrial-chain role
 
 ### Source
 
@@ -252,6 +332,46 @@ Important fields:
 - relevance score
 - source credibility
 - evidence type
+
+### VerificationTask
+
+Represents a concrete next step required to validate or disprove a signal.
+
+Important fields:
+
+- signal id
+- task type
+- description
+- suggested source types
+- status
+- result summary
+- linked evidence ids
+
+Example task types:
+
+- check exchange disclosure
+- check investor relations response
+- check tender or procurement record
+- check government project filing
+- check patent or certification record
+- check recruitment change
+- check financial statement confirmation
+- check independent media or industry source
+
+### IndustrialChainNode
+
+Represents a reusable industry map node.
+
+Important fields:
+
+- sector
+- node name
+- node type
+- upstream nodes
+- downstream nodes
+- related watchlist items
+
+MVP can start with simple tags instead of a full graph database.
 
 ### Thesis
 
@@ -353,6 +473,15 @@ Important fields:
 
 ## 7. User Workflows
 
+### Workflow 0: Submit And Triage An Industrial Signal
+
+1. User submits a URL, text excerpt, copied note, or manual observation.
+2. AI extracts candidate signals and separates facts from assumptions.
+3. System tags related A-share companies, sector, industrial-chain node, signal type, and source type.
+4. System assigns an initial credibility label.
+5. System generates verification tasks.
+6. User decides whether to track, archive, or link the signal to an existing thesis.
+
 ### Workflow A: Create A Watchlist And Thesis
 
 1. User adds a company, ticker, industry, or theme.
@@ -386,7 +515,119 @@ Important fields:
 4. User exports Markdown digest.
 5. User archives, updates, or schedules thesis reviews.
 
-## 8. AI Behavior
+## 8. A-share Industrial Verification Playbooks
+
+The product should treat industrial-chain information as a lead until enough public evidence supports it.
+
+### Customer Win Or Supply-chain Entry
+
+Typical claim:
+
+"Company A may have entered Customer B's supply chain."
+
+Suggested verification sources:
+
+- company disclosure
+- investor relations response
+- customer supplier list or ecosystem page
+- tender or procurement record
+- certification or qualification document
+- management discussion in annual/interim report
+- revenue concentration or new customer disclosure
+- independent industry media
+
+### Technical Progress
+
+Typical claim:
+
+"Company A has made progress on a key technology or product line."
+
+Suggested verification sources:
+
+- patent or software copyright records
+- product certification
+- standards participation
+- official product release
+- conference presentation
+- recruitment for relevant technical roles
+- customer validation wording in disclosure
+- expert or industry-source corroboration
+
+### Capacity Expansion
+
+Typical claim:
+
+"Company A is expanding capacity in a specific product line."
+
+Suggested verification sources:
+
+- local government project filing
+- environmental impact assessment
+- energy assessment
+- land transaction or construction bidding
+- equipment procurement
+- hiring expansion
+- company announcement
+- capex and construction-in-progress changes in filings
+
+### Order Or Tender Signal
+
+Typical claim:
+
+"Company A may benefit from a new project or order."
+
+Suggested verification sources:
+
+- bid announcement
+- winning bid disclosure
+- procurement platform record
+- customer project filing
+- company contract announcement
+- accounts receivable, inventory, or backlog commentary
+- supplier or partner confirmation
+
+### Price Or Demand Change
+
+Typical claim:
+
+"A product price, utilization rate, or demand level is changing."
+
+Suggested verification sources:
+
+- industry price database or public quote
+- channel checks
+- distributor or ecommerce data
+- inventory commentary
+- peer company disclosure
+- gross margin changes
+- upstream material price changes
+- independent industry media
+
+### Policy Or Project Support
+
+Typical claim:
+
+"A policy, subsidy, or local project may support a sector or company."
+
+Suggested verification sources:
+
+- ministry or local government notice
+- project list
+- subsidy announcement
+- government procurement plan
+- industrial park announcement
+- listed-company disclosure
+- policy implementation timeline
+
+Each playbook should output:
+
+- verification tasks
+- suggested evidence sources
+- likely false-positive risks
+- thesis impact fields
+- next signals to monitor
+
+## 9. AI Behavior
 
 ### Allowed AI Tasks
 
@@ -419,7 +660,7 @@ Every LLM response used for persistence must be validated with Zod.
 
 Every AI-generated research card must pass a hallucination and recommendation-boundary review before it can be marked ready.
 
-## 9. Product Safety And Boundary Controls
+## 10. Product Safety And Boundary Controls
 
 ### Required Guardrails
 
@@ -460,7 +701,7 @@ Avoid product copy like:
 - "Recommended position"
 - "Guaranteed alpha"
 
-## 10. Architecture
+## 11. Architecture
 
 The existing stack remains appropriate:
 
@@ -480,6 +721,7 @@ src/
     admin/
     watchlist/
     theses/
+    signals/
     research-cards/
     decisions/
     digest/
@@ -490,13 +732,18 @@ src/
     ingestion/
     extraction/
     evidence/
+    signals/
+    verification/
+    industrial-chain/
     theses/
     research-cards/
     decisions/
     guardrails/
     digest/
   prompts/
+    extract-signals.ts
     extract-claims.ts
+    generate-verification-tasks.ts
     map-thesis-impact.ts
     generate-research-card.ts
     review-boundary.ts
@@ -506,9 +753,11 @@ src/
 
 ```text
 Source
+  -> Signal
   -> Document
   -> Claim
   -> Evidence
+  -> VerificationTask
   -> ThesisImpact
   -> ResearchCard
   -> DecisionNote
@@ -521,17 +770,29 @@ Start with simple scripts and server actions.
 
 Do not introduce queues, vector search, real-time streaming, or multi-agent orchestration until the MVP workflow is validated.
 
-## 11. MVP Screen Map
+## 12. MVP Screen Map
 
 ### Dashboard
 
 Shows:
 
+- new industrial-chain signals
 - high-impact updates
 - weakened theses
 - strengthened theses
 - unresolved risks
 - upcoming review dates
+
+### Signal Inbox
+
+Shows:
+
+- submitted raw signals
+- source type and initial credibility
+- related companies and sectors
+- verification status
+- generated verification tasks
+- action buttons for track, link, archive, or promote to research card
 
 ### Watchlist
 
@@ -562,6 +823,7 @@ Shows:
 - evidence quotes
 - suggested thesis impact
 - source credibility
+- verification status
 - action buttons for review
 
 ### Research Card
@@ -585,44 +847,48 @@ Shows:
 - Markdown preview
 - export action
 
-## 12. Success Criteria
+## 13. Success Criteria
 
 MVP is successful if a user or small team can:
 
 1. Add 10-30 watchlist items.
 2. Add 20-80 trusted sources.
-3. Ingest documents from selected sources.
-4. Extract evidence-backed claims.
-5. Maintain at least 5 active theses.
-6. Link new claims to thesis impact.
-7. Generate research cards without unsupported facts.
-8. Write decision notes that remain user-owned.
-9. Export a useful weekly digest.
-10. Review past decisions and see what evidence changed.
+3. Submit 20-50 raw industrial-chain signals through Signal Inbox.
+4. Ingest documents from selected sources.
+5. Extract evidence-backed claims.
+6. Generate verification tasks for at least 5 signal types.
+7. Maintain at least 5 active theses.
+8. Link new claims to thesis impact.
+9. Generate research cards without unsupported facts.
+10. Write decision notes that remain user-owned.
+11. Export a useful weekly digest.
+12. Review past signals and see whether they were confirmed, weakened, or disproven.
 
-## 13. Open Product Questions
+## 14. Open Product Questions
 
 These should be answered before broad consumer launch, but do not block MVP:
 
 1. Should the product support individual users first or team workspaces first?
 2. Should portfolio import remain permanently out of scope, or become read-only context later?
-3. Which first vertical should be used for seed sources?
+3. Which first A-share sector should be used for seed sources: AI hardware, semiconductors, robotics, or commercial aerospace?
 4. Should price and valuation data be included as raw context only?
 5. How much of a decision note can AI draft before it feels like advice?
+6. Which semi-public sources are acceptable for ingestion, and which should remain manual user notes only?
 
-## 14. Recommended First Build Slice
+## 15. Recommended First Build Slice
 
 Build the smallest useful vertical slice:
 
-1. WatchlistItem CRUD.
-2. Thesis CRUD.
-3. Source and Document ingestion using manual URL or copied text.
-4. Claim and Evidence extraction with Zod validation.
-5. Manual review queue for claims.
-6. ThesisImpact classification.
-7. ResearchCard generation.
-8. DecisionNote editor.
-9. Markdown weekly digest export.
+1. Signal Inbox for text and URL submissions.
+2. WatchlistItem CRUD with A-share sector tags.
+3. Thesis CRUD.
+4. Source and Document ingestion using manual URL or copied text.
+5. Claim and Evidence extraction with Zod validation.
+6. VerificationTask generation for customer, technology, capacity, order, price, and policy signals.
+7. Manual review queue for signals and claims.
+8. ThesisImpact classification.
+9. ResearchCard generation.
+10. DecisionNote editor.
+11. Markdown weekly digest export.
 
 This slice proves the core product loop without touching brokerage, portfolio, real-time data, or recommendations.
-
