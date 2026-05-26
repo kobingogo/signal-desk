@@ -129,7 +129,7 @@ Useful references:
 
 The MVP should validate one core workflow:
 
-Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Thesis Impact -> Research Card -> Decision Note -> Weekly Digest
+Watchlist/Scout Profile -> Active Signal Scout -> Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Thesis Impact -> Research Card -> Decision Note -> Weekly Digest
 
 ### MVP Features
 
@@ -138,25 +138,31 @@ Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Th
    - The system extracts candidate signals and marks source type, related companies, sector, industrial-chain node, and verification status.
    - MVP should support text and URL first. Image OCR can be added later.
 
-2. Watchlist management
+2. Active signal scout
+   - Users choose industries, companies, industrial-chain nodes, and theses to monitor.
+   - The system runs scheduled scans against selected public sources and curated query templates.
+   - AI extracts candidate signals from retrieved items and sends them to Signal Inbox for review.
+   - MVP should use a small, explicit source list and query templates instead of broad web crawling.
+
+3. Watchlist management
    - Add companies, tickers, industries, and themes.
    - Store user-defined reasons for watching.
    - Tag watchlist items by A-share sector and industrial-chain role.
 
-3. Trusted source management
+4. Trusted source management
    - Add source name, URL, type, credibility level, and enabled status.
    - Start with manual URLs, RSS, filings, exchange disclosures, investor relations pages, company pages, government project pages, tender pages, and selected media sources.
 
-4. Document ingestion
+5. Document ingestion
    - Ingest RSS items, manually added URLs, and copied text.
    - Store original content, source URL, fetched time, and content hash.
 
-5. Claim extraction
+6. Claim extraction
    - Use an LLM to extract factual claims from documents.
    - Validate LLM output with Zod.
    - Link each claim to evidence quotes.
 
-6. Verification playbooks
+7. Verification playbooks
    - Generate a verification checklist based on signal type.
    - Example signal types:
      - customer win or supply-chain entry
@@ -168,12 +174,12 @@ Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Th
      - policy/project support
      - management or organization change
 
-7. Thesis tracking
+8. Thesis tracking
    - Users create investment theses for watchlist items.
    - A thesis states a user-owned assumption, not an AI recommendation.
    - Example: "Company X can expand margins if inference costs keep falling."
 
-8. Thesis impact mapping
+9. Thesis impact mapping
    - For each claim or event, classify impact on related theses:
      - supports
      - weakens
@@ -181,11 +187,11 @@ Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Th
      - unrelated
      - needs more evidence
 
-9. Risk and unknowns review
+10. Risk and unknowns review
    - Identify missing evidence, contradictory signals, and unresolved questions.
    - Keep risk fields separate from factual claims.
 
-10. Research card generation
+11. Research card generation
    - Generate an editable card with:
      - what changed
      - evidence
@@ -196,12 +202,12 @@ Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Th
      - next signals
      - user note area
 
-11. Decision note
+12. Decision note
    - User records their own decision or non-decision.
    - The system may help draft structure but must not decide.
    - Notes should capture rationale, evidence considered, risks accepted, and review date.
 
-12. Weekly digest export
+13. Weekly digest export
    - Export a Markdown digest for a user or small team.
    - Group by watchlist item, thesis impact, and risk severity.
 
@@ -219,6 +225,8 @@ Signal Inbox -> Sources -> Documents -> Claims -> Evidence -> Verification -> Th
 - No real-time market terminal.
 - No paid data-vendor integration required for MVP.
 - No attempt to access non-public or restricted information.
+- No unrestricted web crawling.
+- No automated ingestion from private groups, paid research terminals, or access-controlled sources unless the user has explicit rights and submits the content manually.
 
 ## 6. Core Data Objects
 
@@ -257,6 +265,86 @@ Recommended verification statuses:
 - weakened
 - disproven
 - archived
+
+### SignalScoutProfile
+
+Represents a user's active monitoring configuration.
+
+It tells the system what to look for during scheduled scans.
+
+Important fields:
+
+- name
+- sectors
+- watchlist item ids
+- industrial-chain nodes
+- linked thesis ids
+- source type filters
+- enabled
+- scan cadence
+- last run at
+
+Example profiles:
+
+- "AI hardware supply-chain changes"
+- "Semiconductor equipment order and capacity signals"
+- "Robotics component customer validation"
+- "Commercial aerospace policy and project signals"
+
+### ScoutQuery
+
+Represents a concrete query generated from a scout profile.
+
+Important fields:
+
+- scout profile id
+- query text
+- source type
+- target company or sector
+- signal type
+- enabled
+
+Example query patterns:
+
+- company name + "中标"
+- company name + "供应商"
+- company name + "扩产"
+- company name + "环评"
+- product name + "认证"
+- industrial-chain node + "项目公示"
+- sector keyword + "政府采购"
+
+### ScoutRun
+
+Represents one scheduled scan.
+
+Important fields:
+
+- scout profile id
+- started at
+- finished at
+- status
+- query count
+- retrieved item count
+- candidate signal count
+- error summary
+
+### RetrievedItem
+
+Represents a source item found by Active Signal Scout before extraction.
+
+Important fields:
+
+- scout run id
+- source id optional
+- url
+- title
+- snippet
+- published at optional
+- retrieved at
+- content hash
+- relevance score
+- deduplication key
 
 ### WatchlistItem
 
@@ -473,6 +561,16 @@ Important fields:
 
 ## 7. User Workflows
 
+### Workflow -1: Configure Active Signal Scout
+
+1. User selects sectors, companies, industrial-chain nodes, and theses to monitor.
+2. System suggests query templates based on the selected scope.
+3. User enables source types, such as exchange disclosure, investor relations, government project pages, tenders, patents, recruitment, company sites, and selected industry media.
+4. System runs scheduled scans.
+5. Retrieved items are deduplicated and screened for relevance.
+6. AI extracts candidate signals and sends them to Signal Inbox.
+7. User reviews, tracks, archives, or links signals to theses.
+
 ### Workflow 0: Submit And Triage An Industrial Signal
 
 1. User submits a URL, text excerpt, copied note, or manual observation.
@@ -631,6 +729,10 @@ Each playbook should output:
 
 ### Allowed AI Tasks
 
+- Generate scout query templates from watchlists, sectors, industrial-chain nodes, and theses.
+- Screen retrieved source items for relevance.
+- Extract candidate industrial-chain signals from retrieved items.
+- Detect duplicate or near-duplicate signals.
 - Extract claims from source documents.
 - Summarize source-backed facts.
 - Classify claim types.
@@ -644,6 +746,7 @@ Each playbook should output:
 
 ### Disallowed AI Tasks
 
+- Search or attempt to access non-public, restricted, private, or access-controlled sources.
 - Recommend buying, selling, holding, shorting, or levering a security.
 - Recommend position sizing or allocation.
 - Generate target prices as a recommendation.
@@ -722,6 +825,7 @@ src/
     watchlist/
     theses/
     signals/
+    scout/
     research-cards/
     decisions/
     digest/
@@ -733,6 +837,7 @@ src/
     extraction/
     evidence/
     signals/
+    scout/
     verification/
     industrial-chain/
     theses/
@@ -741,6 +846,8 @@ src/
     guardrails/
     digest/
   prompts/
+    generate-scout-queries.ts
+    screen-retrieved-items.ts
     extract-signals.ts
     extract-claims.ts
     generate-verification-tasks.ts
@@ -752,8 +859,12 @@ src/
 ### Data Flow
 
 ```text
-Source
+WatchlistItem + Thesis + ScoutProfile
+  -> ScoutQuery
+  -> ScoutRun
+  -> RetrievedItem
   -> Signal
+  -> Source
   -> Document
   -> Claim
   -> Evidence
@@ -768,7 +879,9 @@ Source
 
 Start with simple scripts and server actions.
 
-Do not introduce queues, vector search, real-time streaming, or multi-agent orchestration until the MVP workflow is validated.
+Use a simple scheduled script or cron-style automation for Active Signal Scout before introducing a full job queue.
+
+Do not introduce vector search, real-time streaming, broad crawling, or multi-agent orchestration until the MVP workflow is validated.
 
 ## 12. MVP Screen Map
 
@@ -776,6 +889,7 @@ Do not introduce queues, vector search, real-time streaming, or multi-agent orch
 
 Shows:
 
+- scout runs and newly detected signals
 - new industrial-chain signals
 - high-impact updates
 - weakened theses
@@ -783,11 +897,24 @@ Shows:
 - unresolved risks
 - upcoming review dates
 
+### Active Signal Scout
+
+Shows:
+
+- scout profiles
+- monitored sectors, companies, and industrial-chain nodes
+- enabled source types
+- query templates
+- scan cadence
+- latest run status
+- retrieved items and candidate signals
+
 ### Signal Inbox
 
 Shows:
 
 - submitted raw signals
+- actively scouted signals
 - source type and initial credibility
 - related companies and sectors
 - verification status
@@ -853,16 +980,19 @@ MVP is successful if a user or small team can:
 
 1. Add 10-30 watchlist items.
 2. Add 20-80 trusted sources.
-3. Submit 20-50 raw industrial-chain signals through Signal Inbox.
-4. Ingest documents from selected sources.
-5. Extract evidence-backed claims.
-6. Generate verification tasks for at least 5 signal types.
-7. Maintain at least 5 active theses.
-8. Link new claims to thesis impact.
-9. Generate research cards without unsupported facts.
-10. Write decision notes that remain user-owned.
-11. Export a useful weekly digest.
-12. Review past signals and see whether they were confirmed, weakened, or disproven.
+3. Configure at least 2 active scout profiles.
+4. Run scheduled or manual scout scans against curated public sources.
+5. Submit 20-50 raw industrial-chain signals through Signal Inbox.
+6. Detect candidate signals from scout runs and route them to Signal Inbox.
+7. Ingest documents from selected sources.
+8. Extract evidence-backed claims.
+9. Generate verification tasks for at least 5 signal types.
+10. Maintain at least 5 active theses.
+11. Link new claims to thesis impact.
+12. Generate research cards without unsupported facts.
+13. Write decision notes that remain user-owned.
+14. Export a useful weekly digest.
+15. Review past signals and see whether they were confirmed, weakened, or disproven.
 
 ## 14. Open Product Questions
 
@@ -874,6 +1004,8 @@ These should be answered before broad consumer launch, but do not block MVP:
 4. Should price and valuation data be included as raw context only?
 5. How much of a decision note can AI draft before it feels like advice?
 6. Which semi-public sources are acceptable for ingestion, and which should remain manual user notes only?
+7. Which public source adapters should ship first for Active Signal Scout?
+8. What scan cadence is useful without creating alert fatigue?
 
 ## 15. Recommended First Build Slice
 
@@ -882,13 +1014,15 @@ Build the smallest useful vertical slice:
 1. Signal Inbox for text and URL submissions.
 2. WatchlistItem CRUD with A-share sector tags.
 3. Thesis CRUD.
-4. Source and Document ingestion using manual URL or copied text.
-5. Claim and Evidence extraction with Zod validation.
-6. VerificationTask generation for customer, technology, capacity, order, price, and policy signals.
-7. Manual review queue for signals and claims.
-8. ThesisImpact classification.
-9. ResearchCard generation.
-10. DecisionNote editor.
-11. Markdown weekly digest export.
+4. Active Signal Scout with manual-run scans against a curated source list.
+5. ScoutProfile, ScoutQuery, ScoutRun, and RetrievedItem persistence.
+6. Source and Document ingestion using manual URL or copied text.
+7. Claim and Evidence extraction with Zod validation.
+8. VerificationTask generation for customer, technology, capacity, order, price, and policy signals.
+9. Manual review queue for signals and claims.
+10. ThesisImpact classification.
+11. ResearchCard generation.
+12. DecisionNote editor.
+13. Markdown weekly digest export.
 
 This slice proves the core product loop without touching brokerage, portfolio, real-time data, or recommendations.
