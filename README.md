@@ -37,14 +37,14 @@ Every published intelligence card should answer:
 - TypeScript
 - Tailwind CSS
 - Prisma
-- PostgreSQL
+- Supabase PostgreSQL
 - Zod
 - OpenAI-compatible LLM abstraction
 
 ## Local setup
 
-Copy the example environment file and set `DATABASE_URL` for a local
-PostgreSQL database:
+Create a Supabase project, then copy the example environment file and fill in
+the database connection strings from the Supabase dashboard:
 
 ```bash
 cp .env.example .env
@@ -54,6 +54,17 @@ npm run prisma:migrate
 npm run prisma:seed
 npm run dev
 ```
+
+Use two database URLs:
+
+- `DATABASE_URL`: Supavisor transaction pooler URL for Prisma Client runtime
+  queries, usually port `6543`, with `pgbouncer=true`.
+- `DIRECT_URL`: direct/session URL for Prisma Migrate and administrative Prisma
+  commands, usually port `5432`.
+
+Do not put Supabase service role keys, database passwords, or other real
+secrets in `.env.example` or committed files. Keep them only in local `.env`
+files or deployment secrets.
 
 Useful verification commands:
 
@@ -65,7 +76,7 @@ npm run build
 
 ## Seed demo data
 
-After configuring `DATABASE_URL`, run:
+After configuring `DATABASE_URL` and `DIRECT_URL`, run:
 
 ```bash
 npm run prisma:migrate

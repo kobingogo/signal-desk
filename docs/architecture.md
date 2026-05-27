@@ -14,7 +14,7 @@ Next.js App Router
   ├─ LLM extraction services
   └─ Scripts for ingestion and digest export
 
-PostgreSQL
+Supabase PostgreSQL
   ├─ sources
   ├─ documents
   ├─ events
@@ -176,6 +176,18 @@ Use admin pages before building public UX.
 
 Use manual approval before automation.
 
-Use PostgreSQL before adding specialized infrastructure.
+Use Supabase PostgreSQL before adding specialized infrastructure.
+
+## Supabase database configuration
+
+SignalDesk uses Prisma against Supabase Postgres. Keep two connection strings:
+
+- `DATABASE_URL`: runtime Prisma Client connection through Supavisor
+  transaction pooling, usually port `6543`, with `pgbouncer=true`.
+- `DIRECT_URL`: direct/session connection for Prisma Migrate and administrative
+  Prisma commands, usually port `5432`.
+
+Never commit real Supabase database passwords, anon keys, service role keys, or
+pooler credentials. `.env.example` must contain placeholders only.
 
 Use pgvector later only if semantic search becomes necessary.
