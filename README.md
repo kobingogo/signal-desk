@@ -86,6 +86,19 @@ npm run prisma:seed
 The seed creates demo A-share industrial-chain sources, signals, verification
 tasks, theses, and one research card for the Phase 1 UI.
 
+## Document ingestion MVP
+
+Run one ingestion pass over enabled sources:
+
+```bash
+npm run crawl:once
+```
+
+The script supports simple RSS feeds and simple HTML pages. It stores the
+original cleaned document text, links it back to the source, deduplicates by
+URL and content hash, and logs fetched, saved, skipped, and failed counts.
+One failed source is marked as failed but does not stop the whole run.
+
 ## Documentation
 
 Read these files before implementation:

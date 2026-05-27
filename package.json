@@ -9,7 +9,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
-    "test": "tsc -p tsconfig.test.json && node --test .tmp-test/**/*.test.js"
+    "crawl:once": "tsx scripts/crawl-once.ts",
+    "test": "rm -rf .tmp-test && tsc -p tsconfig.test.json && find .tmp-test -name '*.test.js' -print0 | xargs -0 node --test"
   },
   "dependencies": {
     "@prisma/client": "^6.8.2",
