@@ -1,0 +1,123 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { prisma } from "@/lib/db";
+import {
+  parseSourceFormInput,
+  sourceFormDataToInput,
+  type SourceFormInput
+} from "@/lib/sources/validation";
+
+import type { SourceActionState } from "./source-action-state";
+
+function validationErrorState(error: z.ZodError<SourceFormInput>): SourceActionState {
+  return {
+    status: "error",
+    message: "请检查来源表单中的字段。",
+    fieldErrors: error.flatten().fieldErrors
+  };
+}
+
+function unknownErrorState(): SourceActionState {
+  return {
+    status: "error",
+    message: "保存来源失败，请稍后重试。"
+  };
+}
+
+function buildSourceData(input: SourceFormInput): SourceFormInput {
+  return {
+    name: input.name,
+    url: input.url,
+    type: input.type,
+    credibilityScore: input.credibilityScore,
+    syncStatus: input.enabled ? input.syncStatus : "DISABLED",
+    enabled: input.enabled,
+    coverageSectors: input.coverageSectors,
+    coverageTags: input.coverageTags,
+    primaryUse: input.primaryUse
+  };
+}
+
+export async function createSourceAction(
+  _previousState: SourceActionState,
+  formData: FormData
+): Promise<SourceActionState> {
+  const parsed = parseWithState(formData);
+  if (!parsed.success) return parsed.state;
+
+  try {
+    await prisma.source.create({
+      data: buildSourceData(parsed.data)
+    });
+  } catch {
+    return unknownErrorState();
+  }
+
+  revalidatePath("/sources");
+  redirect("/sources");
+}
+
+export async function updateSourceAction(
+  sourceId: string,
+  _previousState: SourceActionState,
+  formData: FormData
+): Promise<SourceActionState> {
+  const parsed = parseWithState(formData);
+  if (!parsed.success) return parsed.state;
+
+  try {
+    await prisma.source.update({
+      where: { id: sourceId },
+      data: buildSourceData(parsed.data)
+    });
+  } catch {
+    return unknownErrorState();
+  }
+
+  revalidatePath("/sources");
+  redirect("/sources");
+}
+
+export async function setSourceEnabledAction(
+  sourceId: string,
+  enabled: boolean
+): Promise<void> {
+  await prisma.source.update({
+    where: { id: sourceId },
+    data: {
+      enabled,
+      syncStatus: enabled ? "ACTIVE" : "DISABLED"
+    }
+  });
+
+  revalidatePath("/sources");
+}
+
+type ParseResult =
+  | Readonly<{ success: true; data: SourceFormInput }>
+  | Readonly<{ success: false; state: SourceActionState }>;
+
+function parseWithState(formData: FormData): ParseResult {
+  try {
+    return {
+      success: true,
+      data: parseSourceFormInput(sourceFormDataToInput(formData))
+    };
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return {
+        success: false,
+        state: validationErrorState(error)
+      };
+    }
+
+    return {
+      success: false,
+      state: unknownErrorState()
+    };
+  }
+}

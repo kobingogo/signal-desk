@@ -2,25 +2,19 @@ import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/db";
 import type { BadgeTone } from "@/lib/domain/status";
+import {
+  sourceSyncStatusLabels,
+  sourceTypeLabels,
+  type SourceSyncStatusValue,
+  type SourceTypeValue
+} from "@/lib/sources/validation";
+
+import { setSourceEnabledAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 function formatSourceType(sourceType: string): string {
-  const labels: Record<string, string> = {
-    DISCLOSURE: "公告",
-    EXCHANGE_QA: "互动平台",
-    GOVERNMENT: "政府公示",
-    PROCUREMENT: "招投标",
-    PATENT: "专利",
-    RECRUITMENT: "招聘",
-    MEDIA: "媒体",
-    COMMUNITY: "社区",
-    MANUAL: "手工提交",
-    RSS: "RSS",
-    OTHER: "其他"
-  };
-
-  return labels[sourceType] ?? sourceType;
+  return sourceTypeLabels[sourceType as SourceTypeValue] ?? sourceType;
 }
 
 function syncTone(syncStatus: string): BadgeTone {
@@ -32,15 +26,7 @@ function syncTone(syncStatus: string): BadgeTone {
 }
 
 function syncLabel(syncStatus: string): string {
-  const labels: Record<string, string> = {
-    ACTIVE: "已同步",
-    SYNCING: "同步中",
-    DELAYED: "延迟",
-    FAILED: "失败",
-    DISABLED: "停用"
-  };
-
-  return labels[syncStatus] ?? syncStatus;
+  return sourceSyncStatusLabels[syncStatus as SourceSyncStatusValue] ?? syncStatus;
 }
 
 function scoreTone(score: number): BadgeTone {
@@ -50,9 +36,36 @@ function scoreTone(score: number): BadgeTone {
 }
 
 export default async function SourcesPage(): Promise<JSX.Element> {
-  const sources = await prisma.source.findMany({
-    orderBy: [{ credibilityScore: "desc" }]
-  });
+  let sources;
+
+  try {
+    sources = await prisma.source.findMany({
+      orderBy: [{ credibilityScore: "desc" }]
+    });
+  } catch {
+    return (
+      <AppShell
+        activeHref="/sources"
+        footerMeta="database unavailable"
+        footerTitle="Source sync"
+        title="Sources / 公开来源管理"
+        subtitle="public sources, credibility, coverage, sync state"
+      >
+        <article className="panel">
+          <div className="panel-head">
+            <h2 className="panel-title">来源加载失败</h2>
+            <Badge tone="danger">DB Error</Badge>
+          </div>
+          <div className="panel-body">
+            <p className="muted">
+              请确认 Supabase 的 `DATABASE_URL` 和 `DIRECT_URL` 已在本地 `.env`
+              中配置，并完成 Prisma migration。
+            </p>
+          </div>
+        </article>
+      </AppShell>
+    );
+  }
 
   const highCredibilityCount = sources.filter(
     (source) => source.credibilityScore >= 70
@@ -72,9 +85,9 @@ export default async function SourcesPage(): Promise<JSX.Element> {
           <Badge tone={syncIssueCount > 0 ? "warn" : "ok"}>
             {syncIssueCount > 0 ? "有同步异常" : "来源健康"}
           </Badge>
-          <button className="btn btn-primary" type="button">
-            Sync Sources
-          </button>
+          <a className="btn btn-primary" href="/sources/new">
+            Add Source
+          </a>
         </>
       }
       footerMeta={`${sources.length} sources · ${syncIssueCount} issues`}
@@ -129,42 +142,69 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                   </tr>
                 </thead>
                 <tbody>
-                  {sources.map((source) => (
-                    <tr key={source.id}>
-                      <td>
-                        <div className="cell-main">
-                          <strong>{source.name}</strong>
-                          <span>{source.url}</span>
+                  {sources.length > 0 ? (
+                    sources.map((source) => (
+                      <tr key={source.id}>
+                        <td>
+                          <div className="cell-main">
+                            <strong>{source.name}</strong>
+                            <span>{source.url}</span>
+                          </div>
+                        </td>
+                        <td>{formatSourceType(source.type)}</td>
+                        <td>
+                          <Badge tone={scoreTone(source.credibilityScore)}>
+                            {source.credibilityScore}
+                          </Badge>
+                        </td>
+                        <td>{source.coverageSectors.join(" / ")}</td>
+                        <td className="mono">
+                          {source.lastSyncedAt
+                            ? source.lastSyncedAt.toLocaleString("zh-CN", {
+                                hour: "2-digit",
+                                minute: "2-digit"
+                              })
+                            : "未同步"}
+                        </td>
+                        <td>
+                          <Badge tone={syncTone(source.syncStatus)}>
+                            {syncLabel(source.syncStatus)}
+                          </Badge>
+                        </td>
+                        <td>{source.primaryUse ?? "待配置"}</td>
+                        <td>
+                          <div className="cluster">
+                            <a className="btn btn-small" href={`/sources/${source.id}/edit`}>
+                              Edit
+                            </a>
+                            <form
+                              action={setSourceEnabledAction.bind(
+                                null,
+                                source.id,
+                                !source.enabled
+                              )}
+                            >
+                              <button className="btn btn-small" type="submit">
+                                {source.enabled ? "Disable" : "Enable"}
+                              </button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={8}>
+                        <div className="empty-state">
+                          <strong>还没有公开来源</strong>
+                          <span>先添加可信来源，再进入文档抓取和 signal 提取。</span>
+                          <a className="btn btn-primary" href="/sources/new">
+                            Add Source
+                          </a>
                         </div>
                       </td>
-                      <td>{formatSourceType(source.type)}</td>
-                      <td>
-                        <Badge tone={scoreTone(source.credibilityScore)}>
-                          {source.credibilityScore}
-                        </Badge>
-                      </td>
-                      <td>{source.coverageSectors.join(" / ")}</td>
-                      <td className="mono">
-                        {source.lastSyncedAt
-                          ? source.lastSyncedAt.toLocaleString("zh-CN", {
-                              hour: "2-digit",
-                              minute: "2-digit"
-                            })
-                          : "未同步"}
-                      </td>
-                      <td>
-                        <Badge tone={syncTone(source.syncStatus)}>
-                          {syncLabel(source.syncStatus)}
-                        </Badge>
-                      </td>
-                      <td>{source.primaryUse ?? "待配置"}</td>
-                      <td>
-                        <button className="btn btn-small" type="button">
-                          Inspect
-                        </button>
-                      </td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
@@ -176,29 +216,36 @@ export default async function SourcesPage(): Promise<JSX.Element> {
               <span className="panel-note">source operations</span>
             </div>
             <div className="panel-body source-health">
-              {sectors.map((sector) => {
-                const sectorSources = sources.filter((source) =>
-                  source.coverageSectors.includes(sector)
-                );
-                const averageScore = Math.round(
-                  sectorSources.reduce(
-                    (sum, source) => sum + source.credibilityScore,
-                    0
-                  ) / Math.max(sectorSources.length, 1)
-                );
+              {sectors.length > 0 ? (
+                sectors.map((sector) => {
+                  const sectorSources = sources.filter((source) =>
+                    source.coverageSectors.includes(sector)
+                  );
+                  const averageScore = Math.round(
+                    sectorSources.reduce(
+                      (sum, source) => sum + source.credibilityScore,
+                      0
+                    ) / Math.max(sectorSources.length, 1)
+                  );
 
-                return (
-                  <div className="source-card" key={sector}>
-                    <strong>{sector}</strong>
-                    <div className="bar">
-                      <span style={{ width: `${averageScore}%` }} />
+                  return (
+                    <div className="source-card" key={sector}>
+                      <strong>{sector}</strong>
+                      <div className="bar">
+                        <span style={{ width: `${averageScore}%` }} />
+                      </div>
+                      <span className="muted">
+                        {sectorSources.length} sources · avg {averageScore}
+                      </span>
                     </div>
-                    <span className="muted">
-                      {sectorSources.length} sources · avg {averageScore}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })
+              ) : (
+                <div className="empty-state compact">
+                  <strong>暂无覆盖板块</strong>
+                  <span>添加来源后会自动汇总来源覆盖。</span>
+                </div>
+              )}
             </div>
           </article>
         </div>

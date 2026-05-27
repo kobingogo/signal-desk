@@ -625,6 +625,90 @@ textarea {
   resize: vertical;
 }
 
+.source-form {
+  display: grid;
+  gap: 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-wide {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.form-alert,
+.form-error {
+  color: var(--danger);
+}
+
+.form-alert {
+  border: 1px solid color-mix(in oklch, var(--danger) 46%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--danger) 12%, transparent);
+  padding: 10px;
+  font-size: 12px;
+}
+
+.form-error {
+  margin: 0;
+  font-size: 11px;
+}
+
+.source-toggle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--surface-2) 72%, transparent);
+  padding: 10px;
+}
+
+.source-toggle input {
+  height: 16px;
+  min-height: 16px;
+  width: 16px;
+}
+
+.source-toggle span {
+  display: grid;
+  gap: 3px;
+}
+
+.source-toggle small {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 20px;
+  color: var(--muted);
+}
+
+.empty-state strong {
+  color: var(--fg);
+}
+
+.empty-state.compact {
+  padding: 10px;
+}
+
 .workspace-summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
@@ -771,6 +855,7 @@ textarea {
   .cols-2,
   .filters,
   .filters-compact,
+  .form-grid,
   .workspace-summary,
   .priority-strip,
   .bulkbar,
