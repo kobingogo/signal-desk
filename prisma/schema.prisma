@@ -1,0 +1,445 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceType {
+  DISCLOSURE
+  EXCHANGE_QA
+  GOVERNMENT
+  PROCUREMENT
+  PATENT
+  RECRUITMENT
+  MEDIA
+  COMMUNITY
+  MANUAL
+  RSS
+  OTHER
+}
+
+enum SourceSyncStatus {
+  ACTIVE
+  SYNCING
+  DELAYED
+  FAILED
+  DISABLED
+}
+
+enum WatchlistItemType {
+  COMPANY
+  SECTOR
+  INDUSTRIAL_CHAIN_NODE
+  THEME
+  POLICY_TOPIC
+}
+
+enum SignalType {
+  CUSTOMER_WIN
+  TECH_PROGRESS
+  CAPACITY_EXPANSION
+  ORDER_TENDER
+  PRICE_DEMAND_CHANGE
+  POLICY_PROJECT
+  PRODUCTION_RAMP
+  MANAGEMENT_ORG_CHANGE
+  OTHER
+}
+
+enum SignalStatus {
+  UNREVIEWED
+  EARLY_SIGNAL
+  NEEDS_CORROBORATION
+  PARTIALLY_CORROBORATED
+  OFFICIAL_RESPONSE_FOUND
+  FORMALLY_CONFIRMED
+  WEAKENED
+  DISPROVEN
+  ARCHIVED
+}
+
+enum SignalPriority {
+  P1
+  P2
+  P3
+}
+
+enum VerificationTaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  ARCHIVED
+}
+
+enum VerificationResult {
+  REINFORCES
+  WEAKENS
+  DISPROVES
+  REMAINS_UNKNOWN
+}
+
+enum ThesisStatus {
+  EXPLORING
+  ACTIVE
+  UNDER_REVIEW
+  WEAKENED
+  STRENGTHENED
+  INVALIDATED
+  ARCHIVED
+}
+
+enum ThesisImpactType {
+  SUPPORTS
+  WEAKENS
+  MIXED
+  UNRELATED
+  NEEDS_MORE_EVIDENCE
+}
+
+enum ResearchCardStatus {
+  DRAFT
+  REVIEW_FAILED
+  READY
+  EXPORTED
+  ARCHIVED
+}
+
+model Source {
+  id               String           @id @default(cuid())
+  name             String
+  url              String
+  type             SourceType
+  credibilityScore Int
+  syncStatus       SourceSyncStatus @default(ACTIVE)
+  enabled          Boolean          @default(true)
+  coverageSectors  String[]
+  coverageTags     String[]
+  primaryUse       String?
+  lastSyncedAt     DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  documents      Document[]
+  retrievedItems RetrievedItem[]
+
+  @@index([type])
+  @@index([syncStatus])
+}
+
+model Document {
+  id              String    @id @default(cuid())
+  sourceId        String?
+  source          Source?   @relation(fields: [sourceId], references: [id])
+  url             String?
+  title           String
+  content         String
+  contentHash     String
+  publishedAt     DateTime?
+  fetchedAt       DateTime  @default(now())
+  ingestionStatus String    @default("stored")
+  ingestionError  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  claims   Claim[]
+  evidence Evidence[]
+
+  @@unique([contentHash])
+  @@index([sourceId])
+}
+
+model WatchlistItem {
+  id                  String            @id @default(cuid())
+  name                String
+  type                WatchlistItemType
+  ticker              String?
+  description         String?
+  status              String            @default("active")
+  userRationale       String?
+  sectorTags          String[]
+  industrialChainRole String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  theses ThesisWatchlistItem[]
+}
+
+model Thesis {
+  id                     String       @id @default(cuid())
+  title                  String
+  statement              String
+  status                 ThesisStatus @default(ACTIVE)
+  confidenceLabel        String?
+  invalidationConditions String?
+  reviewCadence          String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  watchlistItems ThesisWatchlistItem[]
+  impacts        ThesisImpact[]
+}
+
+model ThesisWatchlistItem {
+  thesisId        String
+  thesis          Thesis        @relation(fields: [thesisId], references: [id], onDelete: Cascade)
+  watchlistItemId String
+  watchlistItem   WatchlistItem @relation(fields: [watchlistItemId], references: [id], onDelete: Cascade)
+
+  @@id([thesisId, watchlistItemId])
+}
+
+model ScoutProfile {
+  id                   String       @id @default(cuid())
+  name                 String
+  sectors              String[]
+  industrialChainNodes String[]
+  sourceTypeFilters    SourceType[]
+  enabled              Boolean      @default(true)
+  scanCadence          String
+  lastRunAt            DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  queries ScoutQuery[]
+  runs    ScoutRun[]
+}
+
+model ScoutQuery {
+  id             String       @id @default(cuid())
+  scoutProfileId String
+  scoutProfile   ScoutProfile @relation(fields: [scoutProfileId], references: [id], onDelete: Cascade)
+  queryText      String
+  sourceType     SourceType
+  target         String?
+  signalType     SignalType?
+  enabled        Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model ScoutRun {
+  id                  String       @id @default(cuid())
+  scoutProfileId      String
+  scoutProfile        ScoutProfile @relation(fields: [scoutProfileId], references: [id], onDelete: Cascade)
+  startedAt           DateTime     @default(now())
+  finishedAt          DateTime?
+  status              String       @default("running")
+  queryCount          Int          @default(0)
+  retrievedItemCount  Int          @default(0)
+  candidateSignalCount Int         @default(0)
+  errorSummary        String?
+
+  retrievedItems RetrievedItem[]
+}
+
+model RetrievedItem {
+  id              String    @id @default(cuid())
+  scoutRunId      String?
+  scoutRun        ScoutRun? @relation(fields: [scoutRunId], references: [id])
+  sourceId        String?
+  source          Source?   @relation(fields: [sourceId], references: [id])
+  url             String?
+  title           String
+  snippet         String?
+  publishedAt     DateTime?
+  retrievedAt     DateTime  @default(now())
+  contentHash     String
+  relevanceScore  Int       @default(0)
+  deduplicationKey String
+
+  signals Signal[]
+
+  @@index([sourceId])
+  @@index([scoutRunId])
+  @@unique([deduplicationKey])
+}
+
+model Signal {
+  id                   String         @id @default(cuid())
+  retrievedItemId      String?
+  retrievedItem        RetrievedItem? @relation(fields: [retrievedItemId], references: [id])
+  title                String
+  rawContent           String
+  sourceType           SourceType
+  sector               String
+  relatedCompanies     String[]
+  industrialChainNode  String
+  signalType           SignalType
+  firstSeenAt          DateTime       @default(now())
+  status               SignalStatus   @default(UNREVIEWED)
+  priority             SignalPriority @default(P3)
+  sourceCredibility    Int            @default(0)
+  evidenceStrength     Int            @default(0)
+  verificationProgress Int            @default(0)
+  summary              String?
+  whyItMatters         String?
+  risks                String?
+  unknowns             String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  claims            Claim[]
+  evidenceGaps      EvidenceGap[]
+  verificationTasks VerificationTask[]
+  thesisImpacts     ThesisImpact[]
+  researchCards     ResearchCard[]
+
+  @@index([sector])
+  @@index([status])
+  @@index([priority])
+}
+
+model Claim {
+  id         String    @id @default(cuid())
+  signalId   String
+  signal     Signal    @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id])
+  statement  String
+  claimType  String
+  confidence Int       @default(0)
+  status     String    @default("draft")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  evidence      Evidence[]
+  thesisImpacts ThesisImpact[]
+}
+
+model Evidence {
+  id                String   @id @default(cuid())
+  claimId           String
+  claim             Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  documentId        String
+  document          Document @relation(fields: [documentId], references: [id])
+  quote             String
+  sourceUrl         String?
+  relevanceScore    Int      @default(0)
+  sourceCredibility Int      @default(0)
+  evidenceType      String
+  createdAt         DateTime @default(now())
+}
+
+model EvidenceGap {
+  id          String   @id @default(cuid())
+  signalId    String
+  signal      Signal   @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  label       String
+  description String?
+  severity    String   @default("medium")
+  resolved    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model VerificationTask {
+  id               String                 @id @default(cuid())
+  signalId         String
+  signal           Signal                 @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  gapType          String
+  suggestedSources String[]
+  owner            String?
+  dueAt            DateTime?
+  status           VerificationTaskStatus @default(OPEN)
+  result           VerificationResult?
+  resultSummary    String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+}
+
+model ThesisImpact {
+  id              String           @id @default(cuid())
+  thesisId        String
+  thesis          Thesis           @relation(fields: [thesisId], references: [id], onDelete: Cascade)
+  signalId        String?
+  signal          Signal?          @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  claimId         String?
+  claim           Claim?           @relation(fields: [claimId], references: [id])
+  impactType      ThesisImpactType
+  explanation     String
+  evidenceCoverage Int             @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model ResearchCard {
+  id               String             @id @default(cuid())
+  signalId         String
+  signal           Signal             @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  title            String
+  status           ResearchCardStatus @default(DRAFT)
+  whatChanged      String
+  facts            String
+  evidence         String
+  sourceCredibility Int
+  evidenceStrength Int
+  thesisImpact     String
+  analysis         String
+  risks            String
+  unknowns         String
+  nextSignals      String
+  userNotes        String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  decisionNotes DecisionNote[]
+}
+
+model DecisionNote {
+  id             String        @id @default(cuid())
+  researchCardId String?
+  researchCard   ResearchCard? @relation(fields: [researchCardId], references: [id])
+  decisionType   String
+  rationale      String
+  evidenceUsed   String
+  risksAccepted  String?
+  thesisChanges  String?
+  reviewDate     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model DigestExport {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  dateFrom  DateTime
+  dateTo    DateTime
+  createdAt DateTime @default(now())
+}
+
+model RunCard {
+  id                  String   @id @default(cuid())
+  runType             String
+  promptId            String?
+  promptVersion       String?
+  modelProvider       String?
+  modelName           String?
+  inputIds            String[]
+  outputSchemaVersion String?
+  validationResult    String
+  warnings            String[]
+  errorMessage        String?
+  createdArtifacts    String[]
+  createdAt           DateTime @default(now())
+
+  auditLogs AuditLog[]
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  runCardId  String?
+  runCard    RunCard? @relation(fields: [runCardId], references: [id])
+  entityType String
+  entityId   String
+  action     String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+}
