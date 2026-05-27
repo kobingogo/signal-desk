@@ -9,6 +9,7 @@ export const navigationItems: NavigationItem[] = [
   { href: "/", label: "Dashboard", icon: "⌁", count: 34 },
   { href: "/scout", label: "Active Scout", icon: "⌕", count: 4 },
   { href: "/signals", label: "Signal Inbox", icon: "▤", count: 128 },
+  { href: "/documents", label: "Documents", icon: "▧", count: 54 },
   { href: "/watchlist", label: "Watchlist", icon: "◇", count: 19 },
   { href: "/theses/demo", label: "Thesis", icon: "◎", count: 12 },
   { href: "/verification", label: "Verification", icon: "☑", count: 27 },
