@@ -66,6 +66,11 @@ Do not put Supabase service role keys, database passwords, or other real
 secrets in `.env.example` or committed files. Keep them only in local `.env`
 files or deployment secrets.
 
+For Supabase, `npm run prisma:migrate` uses `prisma migrate deploy` to apply
+existing migration files. `prisma migrate dev` is kept as
+`npm run prisma:migrate:dev` for local development databases where Prisma can
+create/use a shadow database.
+
 ## LLM provider setup
 
 SignalDesk uses an OpenAI-compatible chat completions abstraction. It is not

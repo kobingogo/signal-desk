@@ -7,7 +7,8 @@
     "build": "prisma generate && next build",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:migrate:dev": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
     "crawl:once": "tsx scripts/crawl-once.ts",
     "test": "rm -rf .tmp-test && tsc -p tsconfig.test.json && find .tmp-test -name '*.test.js' -print0 | xargs -0 node --test"
