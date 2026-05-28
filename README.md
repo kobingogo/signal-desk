@@ -66,6 +66,24 @@ Do not put Supabase service role keys, database passwords, or other real
 secrets in `.env.example` or committed files. Keep them only in local `.env`
 files or deployment secrets.
 
+## LLM provider setup
+
+SignalDesk uses an OpenAI-compatible chat completions abstraction. It is not
+locked to OpenAI. Configure the provider in `.env`:
+
+```bash
+LLM_PROVIDER="deepseek"
+LLM_API_KEY="your-provider-api-key"
+LLM_BASE_URL="https://api.deepseek.com"
+LLM_MODEL="deepseek-chat"
+```
+
+For OpenAI-compatible providers, `LLM_BASE_URL` should be the API root, not the
+full `/chat/completions` URL. The app appends `/chat/completions` internally.
+
+Legacy `OPENAI_API_KEY` and `OPENAI_BASE_URL` are still accepted as fallbacks,
+but new configuration should use `LLM_API_KEY` and `LLM_BASE_URL`.
+
 Useful verification commands:
 
 ```bash
