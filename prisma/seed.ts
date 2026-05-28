@@ -17,6 +17,18 @@ const prisma = new PrismaClient();
 
 const now = new Date("2026-05-27T10:48:00+08:00");
 
+async function runSeedStep<T>(
+  label: string,
+  operation: () => Promise<T>
+): Promise<T> {
+  console.time(label);
+  try {
+    return await operation();
+  } finally {
+    console.timeEnd(label);
+  }
+}
+
 async function resetDemoData(): Promise<void> {
   await prisma.auditLog.deleteMany();
   await prisma.runCard.deleteMany();
@@ -41,9 +53,8 @@ async function resetDemoData(): Promise<void> {
 }
 
 async function seedSources(): Promise<Record<string, string>> {
-  const sources = await Promise.all([
-    prisma.source.create({
-      data: {
+  const sourceData = [
+    {
         name: "巨潮资讯公告",
         url: "https://www.cninfo.com.cn/",
         type: SourceType.DISCLOSURE,
@@ -53,10 +64,8 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["公告", "定期报告", "调研活动记录"],
         primaryUse: "正式披露、削弱传闻、保存原文",
         lastSyncedAt: now
-      }
-    }),
-    prisma.source.create({
-      data: {
+    },
+    {
         name: "互动易问答",
         url: "https://irm.cninfo.com.cn/",
         type: SourceType.EXCHANGE_QA,
@@ -66,10 +75,8 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["互动问答", "早期口径"],
         primaryUse: "早期口径、需交叉验证",
         lastSyncedAt: new Date("2026-05-27T09:18:00+08:00")
-      }
-    }),
-    prisma.source.create({
-      data: {
+    },
+    {
         name: "省级项目公示聚合",
         url: "https://example.gov.cn/projects",
         type: SourceType.GOVERNMENT,
@@ -79,10 +86,8 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["项目备案", "验收", "公示编号"],
         primaryUse: "项目备案、验收、公示编号",
         lastSyncedAt: new Date("2026-05-27T08:56:00+08:00")
-      }
-    }),
-    prisma.source.create({
-      data: {
+    },
+    {
         name: "招投标公告索引",
         url: "https://www.ccgp.gov.cn/",
         type: SourceType.PROCUREMENT,
@@ -92,10 +97,8 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["招标", "中标", "供应商短名单"],
         primaryUse: "客户导入、项目名单、供应商短名单",
         lastSyncedAt: new Date("2026-05-27T10:22:00+08:00")
-      }
-    }),
-    prisma.source.create({
-      data: {
+    },
+    {
         name: "招聘岗位监测",
         url: "https://example.com/jobs",
         type: SourceType.RECRUITMENT,
@@ -105,10 +108,8 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["岗位趋势", "技术关键词", "基地变化"],
         primaryUse: "技术方向、基地变化、岗位趋势",
         lastSyncedAt: new Date("2026-05-27T10:03:00+08:00")
-      }
-    }),
-    prisma.source.create({
-      data: {
+    },
+    {
         name: "产业社区线索池",
         url: "https://example.com/community",
         type: SourceType.COMMUNITY,
@@ -118,17 +119,19 @@ async function seedSources(): Promise<Record<string, string>> {
         coverageTags: ["社区", "传闻", "低可信线索"],
         primaryUse: "只用于发现候选，不进入主证据",
         lastSyncedAt: new Date("2026-05-27T07:40:00+08:00")
-      }
-    })
-  ]);
+    }
+  ];
 
+  const sources = [];
+  for (const data of sourceData) {
+    sources.push(await prisma.source.create({ data }));
+  }
   return Object.fromEntries(sources.map((source) => [source.name, source.id]));
 }
 
 async function seedWatchlistAndTheses(): Promise<Record<string, string>> {
-  const [optical, semi, robot, aerospace] = await Promise.all([
-    prisma.watchlistItem.create({
-      data: {
+  const optical = await prisma.watchlistItem.create({
+    data: {
         name: "中际旭创",
         type: WatchlistItemType.COMPANY,
         ticker: "300308",
@@ -136,10 +139,10 @@ async function seedWatchlistAndTheses(): Promise<Record<string, string>> {
         userRationale: "跟踪 800G、硅光与客户导入节奏",
         sectorTags: ["AI 硬件"],
         industrialChainRole: "光模块"
-      }
-    }),
-    prisma.watchlistItem.create({
-      data: {
+    }
+  });
+  const semi = await prisma.watchlistItem.create({
+    data: {
         name: "北方华创",
         type: WatchlistItemType.COMPANY,
         ticker: "002371",
@@ -147,10 +150,10 @@ async function seedWatchlistAndTheses(): Promise<Record<string, string>> {
         userRationale: "跟踪先进封装和设备验证周期",
         sectorTags: ["半导体"],
         industrialChainRole: "半导体设备"
-      }
-    }),
-    prisma.watchlistItem.create({
-      data: {
+    }
+  });
+  const robot = await prisma.watchlistItem.create({
+    data: {
         name: "绿的谐波",
         type: WatchlistItemType.COMPANY,
         ticker: "688017",
@@ -158,10 +161,10 @@ async function seedWatchlistAndTheses(): Promise<Record<string, string>> {
         userRationale: "跟踪减速器客户验证与国产替代",
         sectorTags: ["机器人"],
         industrialChainRole: "减速器"
-      }
-    }),
-    prisma.watchlistItem.create({
-      data: {
+    }
+  });
+  const aerospace = await prisma.watchlistItem.create({
+    data: {
         name: "航天电子",
         type: WatchlistItemType.COMPANY,
         ticker: "600879",
@@ -169,9 +172,8 @@ async function seedWatchlistAndTheses(): Promise<Record<string, string>> {
         userRationale: "跟踪地面设备和项目公示节奏",
         sectorTags: ["商业航天"],
         industrialChainRole: "地面设备"
-      }
-    })
-  ]);
+    }
+  });
 
   const thesisData = [
     {
@@ -440,7 +442,8 @@ async function seedSignals(
     }
   ];
 
-  for (const input of inputs) {
+  for (const [signalIndex, input] of inputs.entries()) {
+    console.time(`seed signal ${signalIndex + 1}: ${input.title}`);
     const document = await prisma.document.create({
       data: {
         sourceId: sourceIds[input.sourceName],
@@ -552,18 +555,23 @@ async function seedSignals(
         }
       });
     }
+    console.timeEnd(`seed signal ${signalIndex + 1}: ${input.title}`);
   }
 }
 
 async function main(): Promise<void> {
-  await resetDemoData();
-  const sourceIds = await seedSources();
-  const thesisIds = await seedWatchlistAndTheses();
-  await seedSignals(sourceIds, thesisIds);
+  await runSeedStep("reset demo data", resetDemoData);
+  const sourceIds = await runSeedStep("seed sources", seedSources);
+  const thesisIds = await runSeedStep(
+    "seed watchlist and theses",
+    seedWatchlistAndTheses
+  );
+  await runSeedStep("seed signals", () => seedSignals(sourceIds, thesisIds));
 }
 
 main()
   .then(async () => {
+    console.log("Seed completed.");
     await prisma.$disconnect();
   })
   .catch(async (error) => {
