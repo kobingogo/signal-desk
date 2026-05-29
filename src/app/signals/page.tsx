@@ -1,24 +1,20 @@
 import { AppShell } from "@/components/app-shell/app-shell";
-import { prisma } from "@/lib/db";
+import { toIsoString } from "@/lib/dates";
+import { getSignalsPageData } from "@/lib/page-data";
 
 import { SignalWorkbench, type SignalRow } from "./signal-workbench";
 
 export const dynamic = "force-dynamic";
 
+const editorialFieldLabels: Record<string, string> = {
+  summary: "事实摘要",
+  whyItMatters: "分析",
+  risks: "风险",
+  unknowns: "未知项"
+};
+
 export default async function SignalsPage(): Promise<JSX.Element> {
-  const signals = await prisma.signal.findMany({
-    include: {
-      claims: true,
-      evidenceGaps: true,
-      verificationTasks: true,
-      thesisImpacts: {
-        include: {
-          thesis: true
-        }
-      }
-    },
-    orderBy: [{ firstSeenAt: "desc" }]
-  });
+  const signals = await getSignalsPageData();
 
   const rows: SignalRow[] = signals.map((signal) => ({
     id: signal.id,
@@ -30,7 +26,7 @@ export default async function SignalsPage(): Promise<JSX.Element> {
     relatedCompanies: signal.relatedCompanies,
     industrialChainNode: signal.industrialChainNode,
     signalType: signal.signalType,
-    firstSeenAt: signal.firstSeenAt.toISOString(),
+    firstSeenAt: toIsoString(signal.firstSeenAt),
     status: signal.status,
     priority: signal.priority,
     sourceCredibility: signal.sourceCredibility,
@@ -40,9 +36,26 @@ export default async function SignalsPage(): Promise<JSX.Element> {
     risks: signal.risks ?? "",
     unknowns: signal.unknowns ?? "",
     claims: signal.claims.map((claim) => claim.statement),
+    evidenceQuotes: signal.claims.flatMap((claim) =>
+      claim.evidence.map((evidence) => evidence.quote)
+    ),
     evidenceGaps: signal.evidenceGaps.map((gap) => gap.label),
     verificationTasks: signal.verificationTasks.map((task) => task.title),
-    thesisTitles: signal.thesisImpacts.map((impact) => impact.thesis.title)
+    thesisTitles: signal.thesisImpacts.map((impact) => impact.thesis.title),
+    auditLogs: signal.auditLogs.map((auditLog) => {
+      const before = jsonRecord(auditLog.before);
+      const after = jsonRecord(auditLog.after);
+
+      return {
+        id: auditLog.id,
+        action: auditLog.action,
+        createdAt: toIsoString(auditLog.createdAt),
+        beforeStatus: stringValue(before?.status),
+        afterStatus: stringValue(after?.status),
+        editorNote: stringValue(after?.editorNote),
+        changedFields: changedEditorialFields(before, after)
+      };
+    })
   }));
 
   return (
@@ -66,4 +79,27 @@ export default async function SignalsPage(): Promise<JSX.Element> {
       <SignalWorkbench rows={rows} />
     </AppShell>
   );
+}
+
+function jsonRecord(value: unknown): Record<string, unknown> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  return value as Record<string, unknown>;
+}
+
+function stringValue(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function changedEditorialFields(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null
+): string[] {
+  if (!before || !after) return [];
+
+  return Object.entries(editorialFieldLabels)
+    .filter(([field]) => before[field] !== after[field])
+    .map(([, label]) => label);
 }

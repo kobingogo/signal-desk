@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useFormState, useFormStatus } from "react-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { ProgressPipe } from "@/components/ui/progress-pipe";
@@ -9,6 +10,16 @@ import {
   getSignalStatusMeta,
   type SignalStatusCode
 } from "@/lib/domain/status";
+import { signalReviewStatusOptions } from "@/lib/review/signal-review";
+
+import {
+  setSignalReviewStatusAction,
+  updateSignalEditorialFieldsAction
+} from "./actions";
+import {
+  initialSignalReviewActionState,
+  type SignalReviewActionState
+} from "./signal-review-action-state";
 
 export type SignalRow = {
   id: string;
@@ -30,9 +41,21 @@ export type SignalRow = {
   risks: string;
   unknowns: string;
   claims: string[];
+  evidenceQuotes: string[];
   evidenceGaps: string[];
   verificationTasks: string[];
   thesisTitles: string[];
+  auditLogs: SignalAuditLogRow[];
+};
+
+export type SignalAuditLogRow = {
+  id: string;
+  action: string;
+  createdAt: string;
+  beforeStatus: string | null;
+  afterStatus: string | null;
+  editorNote: string | null;
+  changedFields: string[];
 };
 
 type SignalWorkbenchProps = Readonly<{
@@ -91,7 +114,7 @@ export function SignalWorkbench({
   rows
 }: SignalWorkbenchProps): JSX.Element {
   const [sector, setSector] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("__ACTIVE__");
   const [priority, setPriority] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("priority");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -103,7 +126,14 @@ export function SignalWorkbench({
   const visibleRows = useMemo(() => {
     return rows
       .filter((row) => !sector || row.sector === sector)
-      .filter((row) => !status || row.status === status)
+      .filter((row) => {
+        if (!status) return true;
+        if (status === "__ACTIVE__") {
+          return row.status !== "DISPROVEN" && row.status !== "ARCHIVED";
+        }
+
+        return row.status === status;
+      })
       .filter((row) => !priority || row.priority === priority)
       .sort((a, b) => {
         if (sortMode === "source") {
@@ -201,6 +231,7 @@ export function SignalWorkbench({
           <div className="field">
             <label>验证状态</label>
             <select onChange={(event) => setStatus(event.target.value)} value={status}>
+              <option value="__ACTIVE__">待处理</option>
               <option value="">All</option>
               <option value="UNREVIEWED">未审阅</option>
               <option value="EARLY_SIGNAL">早期信号</option>
@@ -209,6 +240,7 @@ export function SignalWorkbench({
               <option value="FORMALLY_CONFIRMED">正式确认</option>
               <option value="WEAKENED">削弱</option>
               <option value="DISPROVEN">证伪</option>
+              <option value="ARCHIVED">归档</option>
             </select>
           </div>
           <div className="field">
@@ -363,6 +395,24 @@ export function SignalWorkbench({
               </div>
             </div>
             <div className="drawer-section">
+              <h3>证据引用</h3>
+              <div className="claim-list">
+                {activeRow.evidenceQuotes.length > 0 ? (
+                  activeRow.evidenceQuotes.map((quote) => (
+                    <div className="claim" key={quote}>
+                      <strong>Evidence quote</strong>
+                      <span>{quote}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="claim">
+                    <strong>暂无 evidence quote</strong>
+                    <span>该信号需要回到原始文档补充证据引用。</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="drawer-section">
               <h3>证据缺口</h3>
               <div className="claim-list">
                 {activeRow.evidenceGaps.map((gap) => (
@@ -382,6 +432,7 @@ export function SignalWorkbench({
               <p>{activeRow.risks}</p>
               <p className="mt-2">{activeRow.unknowns}</p>
             </div>
+            <SignalEditorialForm key={`editorial-${activeRow.id}`} row={activeRow} />
             <div className="drawer-section">
               <h3>推荐验证任务</h3>
               <div className="task-list">
@@ -403,6 +454,8 @@ export function SignalWorkbench({
                 ))}
               </div>
             </div>
+            <SignalReviewForm key={`review-${activeRow.id}`} signalId={activeRow.id} />
+            <SignalAuditTrail auditLogs={activeRow.auditLogs} />
           </>
         ) : (
           <div className="panel-body muted">暂无信号。</div>
@@ -410,4 +463,228 @@ export function SignalWorkbench({
       </aside>
     </section>
   );
+}
+
+function SignalEditorialForm({
+  row
+}: Readonly<{ row: SignalRow }>): JSX.Element {
+  const [state, formAction] = useFormState(
+    updateSignalEditorialFieldsAction,
+    initialSignalReviewActionState
+  );
+
+  return (
+    <form
+      action={formAction}
+      className="drawer-section"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <h3>研究字段编辑</h3>
+      <input name="signalId" type="hidden" value={row.id} />
+      {state.status === "success" ? (
+        <div className="form-alert form-alert-success" role="status">
+          {state.message}
+        </div>
+      ) : null}
+      {state.status === "error" ? (
+        <div className="form-alert" role="alert">
+          {state.message}
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor={`editorial-summary-${row.id}`}>事实摘要</label>
+        <textarea
+          defaultValue={row.summary}
+          id={`editorial-summary-${row.id}`}
+          name="summary"
+        />
+        <FieldError message={fieldError(state.fieldErrors, "summary")} />
+      </div>
+      <div className="field mt-2">
+        <label htmlFor={`editorial-why-${row.id}`}>分析 / 为什么重要</label>
+        <textarea
+          defaultValue={row.whyItMatters}
+          id={`editorial-why-${row.id}`}
+          name="whyItMatters"
+        />
+        <FieldError message={fieldError(state.fieldErrors, "whyItMatters")} />
+      </div>
+      <div className="field mt-2">
+        <label htmlFor={`editorial-risks-${row.id}`}>风险</label>
+        <textarea defaultValue={row.risks} id={`editorial-risks-${row.id}`} name="risks" />
+        <FieldError message={fieldError(state.fieldErrors, "risks")} />
+      </div>
+      <div className="field mt-2">
+        <label htmlFor={`editorial-unknowns-${row.id}`}>未知项</label>
+        <textarea
+          defaultValue={row.unknowns}
+          id={`editorial-unknowns-${row.id}`}
+          name="unknowns"
+        />
+        <FieldError message={fieldError(state.fieldErrors, "unknowns")} />
+      </div>
+      <div className="field mt-2">
+        <label htmlFor={`editorial-note-${row.id}`}>编辑备注</label>
+        <textarea
+          id={`editorial-note-${row.id}`}
+          name="note"
+          placeholder="说明本次编辑依据，便于后续复盘。"
+        />
+        <FieldError message={fieldError(state.fieldErrors, "note")} />
+      </div>
+      <div className="cluster mt-3">
+        <EditorialSubmitButton />
+      </div>
+    </form>
+  );
+}
+
+function SignalReviewForm({
+  signalId
+}: Readonly<{ signalId: string }>): JSX.Element {
+  const [state, formAction] = useFormState(
+    setSignalReviewStatusAction,
+    initialSignalReviewActionState
+  );
+
+  return (
+    <form
+      action={formAction}
+      className="drawer-section"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <h3>人工审核</h3>
+      <input name="signalId" type="hidden" value={signalId} />
+      {state.status === "success" ? (
+        <div className="form-alert form-alert-success" role="status">
+          {state.message}
+        </div>
+      ) : null}
+      {state.status === "error" ? (
+        <div className="form-alert" role="alert">
+          {state.message}
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor={`review-note-${signalId}`}>审核备注</label>
+        <textarea
+          id={`review-note-${signalId}`}
+          name="note"
+          placeholder="说明为什么确认、证伪或需要继续交叉验证。备注会写入 AuditLog。"
+        />
+        <FieldError message={fieldError(state.fieldErrors, "note")} />
+      </div>
+      <FieldError message={fieldError(state.fieldErrors, "signalId")} />
+      <FieldError message={fieldError(state.fieldErrors, "status")} />
+      <div className="cluster mt-3">
+        {signalReviewStatusOptions.map((option) => (
+          <ReviewSubmitButton
+            intent={option.intent}
+            key={option.status}
+            label={option.label}
+            value={option.status}
+          />
+        ))}
+      </div>
+    </form>
+  );
+}
+
+function SignalAuditTrail({
+  auditLogs
+}: Readonly<{ auditLogs: SignalAuditLogRow[] }>): JSX.Element {
+  return (
+    <div className="drawer-section">
+      <h3>审批历史 / Audit Trail</h3>
+      {auditLogs.length > 0 ? (
+        <div className="audit-list">
+          {auditLogs.map((auditLog) => (
+            <div className="audit-entry" key={auditLog.id}>
+              <div className="audit-meta">
+                <strong>{formatAuditAction(auditLog)}</strong>
+                <span>{new Date(auditLog.createdAt).toLocaleString("zh-CN")}</span>
+              </div>
+              {auditLog.editorNote ? <p>{auditLog.editorNote}</p> : null}
+              {auditLog.changedFields.length > 0 ? (
+                <span className="muted">
+                  修改字段：{auditLog.changedFields.join(" / ")}
+                </span>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="claim">
+          <strong>暂无审计记录</strong>
+          <span>后续审批或字段编辑会写入 AuditLog。</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReviewSubmitButton({
+  intent,
+  label,
+  value
+}: Readonly<{
+  intent: "neutral" | "positive" | "negative";
+  label: string;
+  value: string;
+}>): JSX.Element {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      className={intent === "positive" ? "btn btn-small btn-primary" : "btn btn-small"}
+      disabled={pending}
+      name="status"
+      type="submit"
+      value={value}
+    >
+      {pending ? "Saving..." : label}
+    </button>
+  );
+}
+
+function EditorialSubmitButton(): JSX.Element {
+  const { pending } = useFormStatus();
+
+  return (
+    <button className="btn btn-small btn-primary" disabled={pending} type="submit">
+      {pending ? "Saving..." : "Save Edits"}
+    </button>
+  );
+}
+
+function formatAuditAction(auditLog: SignalAuditLogRow): string {
+  if (auditLog.action === "review_status_update") {
+    const beforeLabel = auditLog.beforeStatus
+      ? getSignalStatusMeta(auditLog.beforeStatus as SignalStatusCode).label
+      : "未知";
+    const afterLabel = auditLog.afterStatus
+      ? getSignalStatusMeta(auditLog.afterStatus as SignalStatusCode).label
+      : "未知";
+
+    return `状态更新：${beforeLabel} → ${afterLabel}`;
+  }
+
+  if (auditLog.action === "editorial_fields_update") {
+    return "研究字段编辑";
+  }
+
+  return auditLog.action;
+}
+
+function fieldError(
+  errors: SignalReviewActionState["fieldErrors"],
+  field: keyof NonNullable<SignalReviewActionState["fieldErrors"]>
+): string | undefined {
+  return errors?.[field]?.[0];
+}
+
+function FieldError({ message }: Readonly<{ message?: string }>): JSX.Element | null {
+  if (!message) return null;
+
+  return <p className="form-error">{message}</p>;
 }

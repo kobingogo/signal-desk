@@ -11,6 +11,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",
     "crawl:once": "tsx scripts/crawl-once.ts",
+    "extract:events": "tsx scripts/extract-events.ts",
     "test": "rm -rf .tmp-test && tsc -p tsconfig.test.json && find .tmp-test -name '*.test.js' -print0 | xargs -0 node --test"
   },
   "dependencies": {

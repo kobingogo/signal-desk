@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
-import { prisma } from "@/lib/db";
+import { formatOptionalDateTime, formatOptionalShortDate } from "@/lib/dates";
+import { getDocumentsPageData } from "@/lib/page-data";
 
 type DocumentsPageProps = Readonly<{
   searchParams?: {
@@ -16,19 +17,7 @@ export default async function DocumentsPage({
   const selectedSourceId = searchParams?.sourceId ?? "";
 
   try {
-    const [sources, documents] = await Promise.all([
-      prisma.source.findMany({
-        orderBy: [{ credibilityScore: "desc" }]
-      }),
-      prisma.document.findMany({
-        where: selectedSourceId ? { sourceId: selectedSourceId } : undefined,
-        include: {
-          source: true
-        },
-        orderBy: [{ fetchedAt: "desc" }],
-        take: 100
-      })
-    ]);
+    const [sources, documents] = await getDocumentsPageData(selectedSourceId);
 
     const pendingCount = documents.filter(
       (document) => document.ingestionStatus === "stored"
@@ -45,8 +34,8 @@ export default async function DocumentsPage({
             <a className="btn btn-ghost" href="/sources">
               Manage Sources
             </a>
-            <a className="btn btn-primary" href="/documents">
-              Refresh View
+            <a className="btn btn-primary" href="/documents/new">
+              Add Document
             </a>
           </>
         }
@@ -130,12 +119,10 @@ export default async function DocumentsPage({
                         </td>
                         <td>{document.source?.name ?? "Manual"}</td>
                         <td className="mono">
-                          {document.publishedAt
-                            ? document.publishedAt.toLocaleDateString("zh-CN")
-                            : "未知"}
+                          {formatOptionalShortDate(document.publishedAt)}
                         </td>
                         <td className="mono">
-                          {document.fetchedAt.toLocaleString("zh-CN", {
+                          {formatOptionalDateTime(document.fetchedAt, "未知", {
                             month: "2-digit",
                             day: "2-digit",
                             hour: "2-digit",

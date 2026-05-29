@@ -1,10 +1,11 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
-import { prisma } from "@/lib/db";
+import { formatOptionalDateTime } from "@/lib/dates";
 import {
   getVerificationResultMeta,
   type VerificationResultCode
 } from "@/lib/domain/status";
+import { getVerificationPageData } from "@/lib/page-data";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,7 @@ function formatResult(result: VerificationResultCode | null): JSX.Element {
 }
 
 export default async function VerificationPage(): Promise<JSX.Element> {
-  const tasks = await prisma.verificationTask.findMany({
-    include: {
-      signal: true
-    },
-    orderBy: [{ dueAt: "asc" }]
-  });
+  const tasks = await getVerificationPageData();
 
   const completedCount = tasks.filter((task) => task.result !== null).length;
   const gapCount = tasks.reduce(
@@ -108,14 +104,12 @@ export default async function VerificationPage(): Promise<JSX.Element> {
                       <td>{task.gapType}</td>
                       <td>{task.owner ?? "Unassigned"}</td>
                       <td className="mono">
-                        {task.dueAt
-                          ? task.dueAt.toLocaleString("zh-CN", {
-                              month: "2-digit",
-                              day: "2-digit",
-                              hour: "2-digit",
-                              minute: "2-digit"
-                            })
-                          : "未设置"}
+                        {formatOptionalDateTime(task.dueAt, "未设置", {
+                          month: "2-digit",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit"
+                        })}
                       </td>
                       <td>
                         <Badge tone={task.signal.sourceCredibility >= 70 ? "ok" : "warn"}>

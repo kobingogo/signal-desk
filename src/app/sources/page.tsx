@@ -1,7 +1,8 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
-import { prisma } from "@/lib/db";
+import { formatOptionalDateTime } from "@/lib/dates";
 import type { BadgeTone } from "@/lib/domain/status";
+import { getSourcesPageData } from "@/lib/page-data";
 import {
   sourceSyncStatusLabels,
   sourceTypeLabels,
@@ -39,9 +40,7 @@ export default async function SourcesPage(): Promise<JSX.Element> {
   let sources;
 
   try {
-    sources = await prisma.source.findMany({
-      orderBy: [{ credibilityScore: "desc" }]
-    });
+    sources = await getSourcesPageData();
   } catch {
     return (
       <AppShell
@@ -159,12 +158,10 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                         </td>
                         <td>{source.coverageSectors.join(" / ")}</td>
                         <td className="mono">
-                          {source.lastSyncedAt
-                            ? source.lastSyncedAt.toLocaleString("zh-CN", {
-                                hour: "2-digit",
-                                minute: "2-digit"
-                              })
-                            : "未同步"}
+                          {formatOptionalDateTime(source.lastSyncedAt, "未同步", {
+                            hour: "2-digit",
+                            minute: "2-digit"
+                          })}
                         </td>
                         <td>
                           <Badge tone={syncTone(source.syncStatus)}>

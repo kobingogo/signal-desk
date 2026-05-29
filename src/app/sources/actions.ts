@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
+import { cacheTags } from "@/lib/page-data";
 import {
   parseSourceFormInput,
   sourceFormDataToInput,
@@ -58,6 +59,7 @@ export async function createSourceAction(
   }
 
   revalidatePath("/sources");
+  revalidateTag(cacheTags.sources);
   redirect("/sources");
 }
 
@@ -79,6 +81,7 @@ export async function updateSourceAction(
   }
 
   revalidatePath("/sources");
+  revalidateTag(cacheTags.sources);
   redirect("/sources");
 }
 
@@ -95,6 +98,7 @@ export async function setSourceEnabledAction(
   });
 
   revalidatePath("/sources");
+  revalidateTag(cacheTags.sources);
 }
 
 type ParseResult =

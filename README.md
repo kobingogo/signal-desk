@@ -58,9 +58,11 @@ npm run dev
 Use two database URLs:
 
 - `DATABASE_URL`: Supavisor transaction pooler URL for Prisma Client runtime
-  queries, usually port `6543`, with `pgbouncer=true`.
+  queries, usually port `6543`, with `pgbouncer=true`. Use a small runtime
+  pool such as `connection_limit=5`; `connection_limit=1` can time out in
+  Next.js dev when multiple page/action requests overlap.
 - `DIRECT_URL`: direct/session URL for Prisma Migrate and administrative Prisma
-  commands, usually port `5432`.
+  commands, usually port `5432`. This can stay at `connection_limit=1`.
 
 Do not put Supabase service role keys, database passwords, or other real
 secrets in `.env.example` or committed files. Keep them only in local `.env`
@@ -121,6 +123,43 @@ The script supports simple RSS feeds and simple HTML pages. It stores the
 original cleaned document text, links it back to the source, deduplicates by
 URL and content hash, and logs fetched, saved, skipped, and failed counts.
 One failed source is marked as failed but does not stop the whole run.
+
+## Candidate signal extraction
+
+After documents are stored, run one LLM extraction pass:
+
+```bash
+npm run extract:events
+```
+
+The script reads documents that have not yet produced claims, calls the
+configured OpenAI-compatible model, validates the JSON response with Zod, and
+creates candidate `Signal`, `Claim`, `Evidence`, and `EvidenceGap` records.
+Every created signal must retain at least one evidence quote that appears in
+the original document text. Invalid model JSON or unsupported extracted claims
+mark only that document as failed or `no_event`; the rest of the run continues.
+
+You can limit a run while testing:
+
+```bash
+npm run extract:events -- --limit=3
+```
+
+You can also add a document manually from the admin UI:
+
+```text
+/documents/new
+```
+
+Paste the original announcement, article excerpt, research note excerpt, or
+industrial-chain message into the form. The app stores it as a normal
+`Document`, deduplicates by URL and content hash, and keeps it available for
+the same `npm run extract:events` workflow.
+
+For a single manually added document, open its detail page and click
+`Extract Candidate Signals`. The page action uses the same extraction service as
+the CLI script, validates model JSON with Zod, and only creates signals when at
+least one evidence quote can be traced back to the original document text.
 
 ## Documentation
 
