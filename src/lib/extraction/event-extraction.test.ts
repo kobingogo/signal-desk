@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildSignalExtractionAuditLog,
   buildSignalDraftsFromExtraction,
   parseEventExtractionResponse
 } from "./event-extraction";
@@ -116,4 +117,61 @@ test("buildSignalDraftsFromExtraction drops extracted events without document-ba
   const drafts = buildSignalDraftsFromExtraction(documentContext, parsed);
 
   assert.deepEqual(drafts, []);
+});
+
+test("buildSignalExtractionAuditLog summarizes the document-backed signal draft", () => {
+  const parsed = parseEventExtractionResponse(
+    JSON.stringify({
+      events: [
+        {
+          title: "机器人公司关节模组进入小批量验证",
+          summary: "公司披露新一代关节模组已进入小批量验证阶段。",
+          signalType: "TECH_PROGRESS",
+          sector: "机器人",
+          industrialChainNode: "核心零部件",
+          relatedCompanies: ["某机器人公司"],
+          facts: ["已进入小批量验证阶段"],
+          unknowns: ["客户验证结果尚未披露"],
+          evidenceGaps: ["客户验证结果尚未披露"],
+          evidenceQuotes: [
+            {
+              quote: "已进入小批量验证阶段",
+              relevanceScore: 88
+            }
+          ]
+        }
+      ]
+    })
+  );
+
+  const [draft] = buildSignalDraftsFromExtraction(documentContext, parsed);
+
+  assert.deepEqual(
+    buildSignalExtractionAuditLog({
+      documentId: "doc_1",
+      signalId: "signal_1",
+      draft
+    }),
+    {
+      entityType: "Signal",
+      entityId: "signal_1",
+      action: "candidate_signal_extracted",
+      before: {
+        signalId: null
+      },
+      after: {
+        documentId: "doc_1",
+        title: "机器人公司关节模组进入小批量验证",
+        status: "UNREVIEWED",
+        priority: draft.priority,
+        sourceType: "DISCLOSURE",
+        sourceCredibility: 92,
+        evidenceStrength: draft.evidenceStrength,
+        claimCount: 1,
+        evidenceCount: 1,
+        evidenceGapCount: 1,
+        evidenceQuotes: ["已进入小批量验证阶段"]
+      }
+    }
+  );
 });

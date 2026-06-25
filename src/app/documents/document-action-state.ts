@@ -1,9 +1,14 @@
-import type { ManualDocumentFormInput } from "@/lib/documents/manual-document";
+import type {
+  ManualDocumentFormInput,
+  UrlDocumentFormInput
+} from "@/lib/documents/manual-document";
+
+type DocumentActionField = keyof ManualDocumentFormInput | keyof UrlDocumentFormInput;
 
 export type DocumentActionState = Readonly<{
   status: "idle" | "error";
   message?: string;
-  fieldErrors?: Partial<Record<keyof ManualDocumentFormInput, string[]>>;
+  fieldErrors?: Partial<Record<DocumentActionField, string[]>>;
 }>;
 
 export const initialDocumentActionState: DocumentActionState = {

@@ -30,6 +30,13 @@ enum SourceSyncStatus {
   DISABLED
 }
 
+enum DataOrigin {
+  REAL
+  DEMO
+  MANUAL
+  EXPERIMENTAL
+}
+
 enum WatchlistItemType {
   COMPANY
   SECTOR
@@ -114,6 +121,7 @@ model Source {
   name             String
   url              String
   type             SourceType
+  dataOrigin       DataOrigin        @default(DEMO)
   credibilityScore Int
   syncStatus       SourceSyncStatus @default(ACTIVE)
   enabled          Boolean          @default(true)
@@ -128,6 +136,7 @@ model Source {
   retrievedItems RetrievedItem[]
 
   @@index([type])
+  @@index([dataOrigin])
   @@index([syncStatus])
 }
 
@@ -135,6 +144,7 @@ model Document {
   id              String    @id @default(cuid())
   sourceId        String?
   source          Source?   @relation(fields: [sourceId], references: [id])
+  dataOrigin      DataOrigin @default(DEMO)
   url             String?
   title           String
   content         String
@@ -150,6 +160,7 @@ model Document {
   evidence Evidence[]
 
   @@unique([contentHash])
+  @@index([dataOrigin])
   @@index([sourceId])
 }
 
@@ -197,7 +208,9 @@ model ScoutProfile {
   id                   String       @id @default(cuid())
   name                 String
   sectors              String[]
+  targetCompanies      String[]     @default([])
   industrialChainNodes String[]
+  keywords             String[]     @default([])
   sourceTypeFilters    SourceType[]
   enabled              Boolean      @default(true)
   scanCadence          String
@@ -243,19 +256,26 @@ model RetrievedItem {
   scoutRun        ScoutRun? @relation(fields: [scoutRunId], references: [id])
   sourceId        String?
   source          Source?   @relation(fields: [sourceId], references: [id])
+  dataOrigin      DataOrigin @default(DEMO)
   url             String?
   title           String
   snippet         String?
+  content         String?
   publishedAt     DateTime?
   retrievedAt     DateTime  @default(now())
   contentHash     String
   relevanceScore  Int       @default(0)
   deduplicationKey String
+  triageStatus    String    @default("NEW")
+  triageNote      String?
+  savedDocumentId String?
 
   signals Signal[]
 
   @@index([sourceId])
   @@index([scoutRunId])
+  @@index([dataOrigin])
+  @@index([triageStatus])
   @@unique([deduplicationKey])
 }
 
@@ -263,6 +283,7 @@ model Signal {
   id                   String         @id @default(cuid())
   retrievedItemId      String?
   retrievedItem        RetrievedItem? @relation(fields: [retrievedItemId], references: [id])
+  dataOrigin           DataOrigin     @default(DEMO)
   title                String
   rawContent           String
   sourceType           SourceType
@@ -292,6 +313,7 @@ model Signal {
   @@index([sector])
   @@index([status])
   @@index([priority])
+  @@index([dataOrigin])
 }
 
 model Claim {

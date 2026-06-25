@@ -136,6 +136,7 @@ async function saveDocument(
   await prisma.document.create({
     data: {
       sourceId: source.id,
+      dataOrigin: source.dataOrigin,
       url: document.url,
       title: document.title,
       content: document.content,

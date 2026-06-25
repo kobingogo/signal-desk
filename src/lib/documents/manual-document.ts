@@ -18,9 +18,26 @@ export type ManualDocumentFormInput = Readonly<{
   content: string;
 }>;
 
+export type UrlDocumentFormRawInput = Readonly<{
+  url: unknown;
+  sourceId: unknown;
+  publishedAt: unknown;
+}>;
+
+export type UrlDocumentFormInput = Readonly<{
+  url: string;
+  sourceId: string | null;
+  publishedAt: Date | null;
+}>;
+
 const optionalTrimmedStringSchema = z.preprocess(
   (value) => (typeof value === "string" ? value.trim() : value),
   z.string().transform((value) => (value.length > 0 ? value : null))
+);
+
+const requiredUrlSchema = z.preprocess(
+  (value) => (typeof value === "string" ? value.trim() : value),
+  z.string().url("请输入有效的原文 URL。")
 );
 
 const optionalUrlSchema = z.preprocess(
@@ -67,10 +84,22 @@ const manualDocumentFormInputSchema = z.object({
     )
 });
 
+const urlDocumentFormInputSchema = z.object({
+  url: requiredUrlSchema,
+  sourceId: optionalTrimmedStringSchema,
+  publishedAt: optionalPublishedAtSchema
+});
+
 export function parseManualDocumentFormInput(
   input: ManualDocumentFormRawInput
 ): ManualDocumentFormInput {
   return manualDocumentFormInputSchema.parse(input);
+}
+
+export function parseUrlDocumentFormInput(
+  input: UrlDocumentFormRawInput
+): UrlDocumentFormInput {
+  return urlDocumentFormInputSchema.parse(input);
 }
 
 export function manualDocumentFormDataToInput(
@@ -82,5 +111,13 @@ export function manualDocumentFormDataToInput(
     sourceId: formData.get("sourceId") ?? "",
     publishedAt: formData.get("publishedAt") ?? "",
     content: formData.get("content") ?? ""
+  };
+}
+
+export function urlDocumentFormDataToInput(formData: FormData): UrlDocumentFormRawInput {
+  return {
+    url: formData.get("url") ?? "",
+    sourceId: formData.get("sourceId") ?? "",
+    publishedAt: formData.get("publishedAt") ?? ""
   };
 }

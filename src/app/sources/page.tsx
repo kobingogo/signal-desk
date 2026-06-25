@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
+import { dataOriginLabels, filterByDataOrigin } from "@/lib/data-origin";
 import { formatOptionalDateTime } from "@/lib/dates";
 import type { BadgeTone } from "@/lib/domain/status";
 import { getSourcesPageData } from "@/lib/page-data";
@@ -10,7 +11,14 @@ import {
   type SourceTypeValue
 } from "@/lib/sources/validation";
 
-import { setSourceEnabledAction } from "./actions";
+import { installRealSourcePresetsAction, setSourceEnabledAction } from "./actions";
+
+type SourcesPageProps = Readonly<{
+  searchParams?: {
+    dataOrigin?: string;
+    presetImport?: string;
+  };
+}>;
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +44,9 @@ function scoreTone(score: number): BadgeTone {
   return "danger";
 }
 
-export default async function SourcesPage(): Promise<JSX.Element> {
+export default async function SourcesPage({
+  searchParams
+}: SourcesPageProps): Promise<JSX.Element> {
   let sources;
 
   try {
@@ -66,14 +76,18 @@ export default async function SourcesPage(): Promise<JSX.Element> {
     );
   }
 
-  const highCredibilityCount = sources.filter(
+  const selectedDataOrigin = searchParams?.dataOrigin ?? "";
+  const importedPresetCount = Number.parseInt(searchParams?.presetImport ?? "", 10);
+  const hasPresetImportResult = Number.isFinite(importedPresetCount);
+  const visibleSources = filterByDataOrigin(sources, selectedDataOrigin);
+  const highCredibilityCount = visibleSources.filter(
     (source) => source.credibilityScore >= 70
   ).length;
-  const syncIssueCount = sources.filter((source) =>
+  const syncIssueCount = visibleSources.filter((source) =>
     ["DELAYED", "FAILED"].includes(source.syncStatus)
   ).length;
   const sectors = Array.from(
-    new Set(sources.flatMap((source) => source.coverageSectors))
+    new Set(visibleSources.flatMap((source) => source.coverageSectors))
   );
 
   return (
@@ -84,20 +98,42 @@ export default async function SourcesPage(): Promise<JSX.Element> {
           <Badge tone={syncIssueCount > 0 ? "warn" : "ok"}>
             {syncIssueCount > 0 ? "有同步异常" : "来源健康"}
           </Badge>
+          <form action={installRealSourcePresetsAction}>
+            <button className="btn" type="submit">
+              Install Real Sources
+            </button>
+          </form>
           <a className="btn btn-primary" href="/sources/new">
             Add Source
           </a>
         </>
       }
-      footerMeta={`${sources.length} sources · ${syncIssueCount} issues`}
+      footerMeta={`${visibleSources.length} sources · ${syncIssueCount} issues`}
       footerTitle="Source sync"
       title="Sources / 公开来源管理"
       subtitle="public sources, credibility, coverage, sync state"
     >
+      {hasPresetImportResult ? (
+        <article className="panel mt-3">
+          <div className="panel-head">
+            <h2 className="panel-title">真实来源预设已处理</h2>
+            <Badge tone={importedPresetCount > 0 ? "ok" : "archive"}>
+              {importedPresetCount > 0 ? `${importedPresetCount} added` : "no duplicates"}
+            </Badge>
+          </div>
+          <div className="panel-body">
+            <p className="muted">
+              已按 URL 去重导入 A 股重点板块的官方/公开来源预设。来源本身标记为真实数据，
+              但后续 Document、Signal 仍需保留证据原文并经过人工审核。
+            </p>
+          </div>
+        </article>
+      ) : null}
+
       <section className="grid-layout cols-4">
         <article className="panel metric">
           <div className="label">公开来源</div>
-          <div className="value">{sources.length}</div>
+          <div className="value">{visibleSources.length}</div>
           <p className="muted">公告、互动平台、政府公示、招投标、招聘和社区。</p>
         </article>
         <article className="panel metric">
@@ -113,7 +149,7 @@ export default async function SourcesPage(): Promise<JSX.Element> {
         <article className="panel metric">
           <div className="label">覆盖板块</div>
           <div className="value">{sectors.length}</div>
-          <p className="muted">{sectors.join("、")}</p>
+          <p className="muted">{sectors.join("、") || "暂无覆盖"}</p>
         </article>
       </section>
 
@@ -126,11 +162,37 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                 来源可信度只评价 source，不评价 signal 证据链
               </span>
             </div>
+
+            <form className="filters filters-compact" action="/sources">
+              <div className="field">
+                <label htmlFor="dataOrigin">数据属性</label>
+                <select
+                  defaultValue={selectedDataOrigin}
+                  id="dataOrigin"
+                  name="dataOrigin"
+                >
+                  <option value="">All data</option>
+                  {Object.entries(dataOriginLabels).map(([origin, label]) => (
+                    <option key={origin} value={origin}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>操作</label>
+                <button className="btn" type="submit">
+                  Apply Filter
+                </button>
+              </div>
+            </form>
+
             <div className="table-wrap">
               <table className="dense">
                 <thead>
                   <tr>
                     <th>来源</th>
+                    <th>数据属性</th>
                     <th>类型</th>
                     <th>来源可信度</th>
                     <th>覆盖板块</th>
@@ -141,14 +203,21 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                   </tr>
                 </thead>
                 <tbody>
-                  {sources.length > 0 ? (
-                    sources.map((source) => (
+                  {visibleSources.length > 0 ? (
+                    visibleSources.map((source) => (
                       <tr key={source.id}>
                         <td>
                           <div className="cell-main">
                             <strong>{source.name}</strong>
                             <span>{source.url}</span>
                           </div>
+                        </td>
+                        <td>
+                          <Badge
+                            tone={source.dataOrigin === "REAL" ? "ok" : "archive"}
+                          >
+                            {dataOriginLabels[source.dataOrigin]}
+                          </Badge>
                         </td>
                         <td>{formatSourceType(source.type)}</td>
                         <td>
@@ -191,10 +260,10 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={8}>
+                      <td colSpan={9}>
                         <div className="empty-state">
-                          <strong>还没有公开来源</strong>
-                          <span>先添加可信来源，再进入文档抓取和 signal 提取。</span>
+                          <strong>暂无匹配来源</strong>
+                          <span>调整数据属性筛选，或先添加可信来源。</span>
                           <a className="btn btn-primary" href="/sources/new">
                             Add Source
                           </a>
@@ -215,7 +284,7 @@ export default async function SourcesPage(): Promise<JSX.Element> {
             <div className="panel-body source-health">
               {sectors.length > 0 ? (
                 sectors.map((sector) => {
-                  const sectorSources = sources.filter((source) =>
+                  const sectorSources = visibleSources.filter((source) =>
                     source.coverageSectors.includes(sector)
                   );
                   const averageScore = Math.round(
@@ -259,12 +328,16 @@ export default async function SourcesPage(): Promise<JSX.Element> {
                 <span>评价来源历史准确性、可追溯性、结构化程度、同步稳定性和是否保留原文。</span>
               </div>
               <div className="claim">
-                <strong>证据强度</strong>
-                <span>评价某条 signal 是否被多个独立来源补强，以及引用链是否闭环。</span>
+                <strong>真实数据标记</strong>
+                <span>真实、演示、人工和实验来源必须显式区分，避免演示数据进入正式研究。</span>
               </div>
               <div className="claim">
-                <strong>低可信来源用途</strong>
-                <span>可用于发现候选线索，但必须进入 Verification Queue 后才能影响研究假设。</span>
+                <strong>证据强度</strong>
+                <span>评价单条 evidence 与 signal 的相关性，不能仅靠高可信来源自动确认结论。</span>
+              </div>
+              <div className="claim">
+                <strong>弱来源处理</strong>
+                <span>社区和招聘类信号只能作为早期线索，必须进入验证任务或等待官方证据。</span>
               </div>
             </div>
           </article>

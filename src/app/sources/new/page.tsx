@@ -28,6 +28,7 @@ export default function NewSourcePage(): JSX.Element {
               action={createSourceAction}
               initialValues={{
                 type: "RSS",
+                dataOrigin: "REAL",
                 syncStatus: "ACTIVE",
                 enabled: true,
                 credibilityScore: 60

@@ -2,8 +2,9 @@ import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/db";
 
-import { createManualDocumentAction } from "../actions";
+import { createManualDocumentAction, createUrlDocumentAction } from "../actions";
 import { ManualDocumentForm } from "../manual-document-form";
+import { UrlDocumentForm } from "../url-document-form";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +30,20 @@ export default async function NewDocumentPage(): Promise<JSX.Element> {
         </a>
       }
       footerMeta={`${sources.length} enabled sources`}
-      footerTitle="Manual intake"
+      footerTitle="Document intake"
       title="New Document / 手动新增文档"
-      subtitle="paste source text for evidence extraction"
+      subtitle="fetch a public URL or paste source text for evidence extraction"
     >
       <section className="grid-layout layout-wide">
         <article className="panel panel-glow">
+          <div className="panel-head">
+            <h2 className="panel-title">通过 URL 抓取网页</h2>
+            <Badge tone="new">Preferred</Badge>
+          </div>
+          <UrlDocumentForm action={createUrlDocumentAction} sources={sources} />
+        </article>
+
+        <article className="panel">
           <div className="panel-head">
             <h2 className="panel-title">手动提交产业链消息</h2>
             <Badge tone="new">Evidence First</Badge>
@@ -49,11 +58,11 @@ export default async function NewDocumentPage(): Promise<JSX.Element> {
           <div className="panel-body claim-list">
             <div className="claim">
               <strong>原文优先</strong>
-              <span>正文应尽量保留原始措辞，便于后续 evidence quote 回查。</span>
+              <span>优先提交公开 URL；网页无法抓取时，再粘贴原始正文。</span>
             </div>
             <div className="claim">
               <strong>不自动变成结论</strong>
-              <span>保存后仍只是 Document，需要再运行抽取脚本生成候选信号。</span>
+              <span>保存后仍只是 Document，需要点击详情页抽取或运行批量抽取生成候选信号。</span>
             </div>
             <div className="claim">
               <strong>去重保护</strong>

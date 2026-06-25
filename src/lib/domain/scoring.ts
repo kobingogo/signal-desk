@@ -20,6 +20,17 @@ export type SignalPriorityInput = {
   duplicate: boolean;
 };
 
+export type SignalImportanceInput = {
+  freshnessScore: number;
+  sourceCredibility: number;
+  evidenceStrength: number;
+  relatedCompanyCount: number;
+  evidenceGapCount: number;
+  watchlistMatched: boolean;
+  activeThesisLinked: boolean;
+  contradictionCount: number;
+};
+
 function clampScore(score: number): number {
   return Math.max(0, Math.min(100, Math.round(score)));
 }
@@ -67,4 +78,46 @@ export function calculateSignalPriority(
   if (urgencyScore >= 70) return "P1";
   if (urgencyScore >= 45) return "P2";
   return "P3";
+}
+
+export function calculateSignalImportance(input: SignalImportanceInput): number {
+  const impactContribution = Math.min(input.relatedCompanyCount, 4) * 5;
+  const relevanceContribution =
+    (input.watchlistMatched ? 8 : 0) + (input.activeThesisLinked ? 8 : 0);
+  const gapContribution = Math.min(input.evidenceGapCount, 3) * 3;
+  const contradictionPenalty = input.contradictionCount * 12;
+
+  return clampScore(
+    input.freshnessScore * 0.18 +
+      input.sourceCredibility * 0.2 +
+      input.evidenceStrength * 0.3 +
+      impactContribution +
+      relevanceContribution +
+      gapContribution -
+      contradictionPenalty
+  );
+}
+
+export function explainSignalImportance(input: SignalImportanceInput): string {
+  const factors = [
+    `freshness ${input.freshnessScore}`,
+    `source ${input.sourceCredibility}`,
+    `evidence ${input.evidenceStrength}`,
+    `${input.relatedCompanyCount} related companies`,
+    `${input.evidenceGapCount} evidence gaps`
+  ];
+
+  if (input.watchlistMatched) {
+    factors.push("watchlist matched");
+  }
+
+  if (input.activeThesisLinked) {
+    factors.push("active thesis linked");
+  }
+
+  if (input.contradictionCount > 0) {
+    factors.push(`${input.contradictionCount} contradictions penalized`);
+  }
+
+  return factors.join(" · ");
 }

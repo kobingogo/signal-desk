@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { dataOrigins } from "../data-origin";
+
 export const sourceTypes = [
   "DISCLOSURE",
   "EXCHANGE_QA",
@@ -51,6 +53,7 @@ type RawSourceFormInput = Readonly<{
   name?: unknown;
   url?: unknown;
   type?: unknown;
+  dataOrigin?: unknown;
   credibilityScore?: unknown;
   syncStatus?: unknown;
   enabled?: unknown;
@@ -87,6 +90,7 @@ export const sourceFormSchema = z.object({
   name: z.preprocess(normalizeOptionalText, z.string().min(1, "请输入来源名称")),
   url: z.preprocess(normalizeOptionalText, z.string().url("请输入有效 URL")),
   type: z.enum(sourceTypes),
+  dataOrigin: z.enum(dataOrigins).default("REAL"),
   credibilityScore: z.coerce
     .number()
     .int("来源可信度必须是整数")
@@ -111,6 +115,7 @@ export function sourceFormDataToInput(formData: FormData): RawSourceFormInput {
     name: formData.get("name"),
     url: formData.get("url"),
     type: formData.get("type"),
+    dataOrigin: formData.get("dataOrigin"),
     credibilityScore: formData.get("credibilityScore"),
     syncStatus: formData.get("syncStatus"),
     enabled: formData.get("enabled"),

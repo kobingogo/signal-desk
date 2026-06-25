@@ -3,7 +3,9 @@ import test from "node:test";
 
 import {
   manualDocumentFormDataToInput,
-  parseManualDocumentFormInput
+  parseManualDocumentFormInput,
+  parseUrlDocumentFormInput,
+  urlDocumentFormDataToInput
 } from "./manual-document";
 
 test("parseManualDocumentFormInput normalizes a manually submitted document", () => {
@@ -65,5 +67,40 @@ test("manualDocumentFormDataToInput reads browser form fields", () => {
     sourceId: "source_1",
     publishedAt: "2026-05-28T09:00",
     content: "这是一段足够长的产业链线索正文。"
+  });
+});
+
+test("parseUrlDocumentFormInput normalizes a URL intake request", () => {
+  const input = parseUrlDocumentFormInput({
+    url: " https://example.com/news/robot-1 ",
+    sourceId: "source_1",
+    publishedAt: "2026-05-28T09:00"
+  });
+
+  assert.equal(input.url, "https://example.com/news/robot-1");
+  assert.equal(input.sourceId, "source_1");
+  assert.equal(input.publishedAt?.toISOString(), "2026-05-28T01:00:00.000Z");
+});
+
+test("parseUrlDocumentFormInput rejects invalid URLs", () => {
+  assert.throws(() =>
+    parseUrlDocumentFormInput({
+      url: "not-a-url",
+      sourceId: "",
+      publishedAt: ""
+    })
+  );
+});
+
+test("urlDocumentFormDataToInput reads browser form fields", () => {
+  const formData = new FormData();
+  formData.set("url", "https://example.com/news/robot-1");
+  formData.set("sourceId", "source_1");
+  formData.set("publishedAt", "2026-05-28T09:00");
+
+  assert.deepEqual(urlDocumentFormDataToInput(formData), {
+    url: "https://example.com/news/robot-1",
+    sourceId: "source_1",
+    publishedAt: "2026-05-28T09:00"
   });
 });

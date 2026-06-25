@@ -111,6 +111,26 @@ npm run prisma:seed
 The seed creates demo A-share industrial-chain sources, signals, verification
 tasks, theses, and one research card for the Phase 1 UI.
 
+Seeded records are marked as `DEMO` data. Newly created sources default to
+`REAL`, while documents without a linked source are marked as `MANUAL`. Use the
+data-origin filters in `/sources`, `/documents`, and `/signals` to keep demo
+data separate from real research material.
+
+## Real source presets
+
+Open `/sources` and click `Install Real Sources` to import the first real-source
+preset pack for the A-share focus sectors: AI hardware, semiconductor,
+robotics, and commercial aerospace.
+
+The preset pack uses public official or semi-official entry points such as
+exchange disclosures, investor Q&A, government policy sites, procurement
+platforms, and patent/publication sources. Imports are deduplicated by URL and
+created as `REAL` sources with `ACTIVE` sync status.
+
+This does not mean downstream documents or signals are automatically verified.
+Retrieved content must still be saved as `Document`, extracted into candidate
+signals, reviewed by an editor, and kept traceable to original evidence.
+
 ## Document ingestion MVP
 
 Run one ingestion pass over enabled sources:
@@ -151,15 +171,65 @@ You can also add a document manually from the admin UI:
 /documents/new
 ```
 
-Paste the original announcement, article excerpt, research note excerpt, or
-industrial-chain message into the form. The app stores it as a normal
-`Document`, deduplicates by URL and content hash, and keeps it available for
-the same `npm run extract:events` workflow.
+Submit a public article URL to let the app fetch a simple HTML page, or paste
+the original announcement, article excerpt, research note excerpt, or
+industrial-chain message into the manual form. The app stores the result as a
+normal `Document`, deduplicates by URL and content hash, and keeps it available
+for the same `npm run extract:events` workflow. If a page blocks fetching or
+does not expose enough readable text, use the manual paste fallback.
 
 For a single manually added document, open its detail page and click
 `Extract Candidate Signals`. The page action uses the same extraction service as
 the CLI script, validates model JSON with Zod, and only creates signals when at
 least one evidence quote can be traced back to the original document text.
+
+## Active Scout
+
+Open `/scout` to create a Scout Profile for selected sectors, companies,
+industrial-chain nodes, keywords, and source types. Creating a profile also
+creates editable `ScoutQuery` records.
+
+Generated queries are visible under each profile. Disable noisy queries before
+running the profile; only enabled queries are used by `Run Scout`.
+
+Click `Run Scout` to run a controlled manual retrieval pass over enabled
+sources that match the query source types. The run stores matching pages or RSS
+items as `RetrievedItem` records first. Retrieved items do not become candidate
+signals automatically.
+
+Triage retrieved items from `/scout`:
+
+- `Save Document` stores the retrieved content as a normal `Document`.
+- `Dismiss` marks the item as noise while keeping it available for source
+  quality review.
+- Duplicate content is marked as `DUPLICATE` and links to the existing
+  document.
+
+After saving a retrieved item as a document, use the existing document
+extraction flow to create candidate signals. This keeps the workflow evidence
+first:
+
+```text
+Scout Profile -> Scout Query -> Retrieved Item -> Document -> Signal Inbox
+```
+
+## Verification task generation
+
+Open `/signals`, select a candidate signal, and use `Generate Tasks` in the
+drawer to turn unresolved evidence gaps into `VerificationTask` records. The
+action skips resolved gaps and duplicate active tasks, keeps the tasks linked to
+the original signal, and writes `AuditLog` entries for both the signal-level
+generation event and each created task. Results are recorded from
+`/verification`.
+
+## Markdown digest export
+
+Open `/digest` to select `READY` research cards and generate a Markdown digest.
+The digest is saved for manual copy only; the app does not auto-publish to any
+external channel. After export, selected cards are marked `EXPORTED`, and
+`AuditLog` entries link each exported card back to the saved `DigestExport`.
+Saved exports can be reopened from `/digest/[digestId]` to copy the Markdown
+again after a page refresh.
 
 ## Documentation
 
@@ -171,5 +241,6 @@ Read these files before implementation:
 - `docs/data-model.md`
 - `docs/source-policy.md`
 - `docs/intel-card-template.md`
+- `docs/ai-investing-tools-research.md`
 - `docs/mvp-roadmap.md`
 - `docs/codex-tasks.md`

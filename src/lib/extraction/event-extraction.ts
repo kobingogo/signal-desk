@@ -111,6 +111,28 @@ export type SignalDraft = Readonly<{
   evidenceGaps: string[];
 }>;
 
+export type SignalExtractionAuditLog = Readonly<{
+  entityType: "Signal";
+  entityId: string;
+  action: "candidate_signal_extracted";
+  before: {
+    signalId: null;
+  };
+  after: {
+    documentId: string;
+    title: string;
+    status: SignalDraft["status"];
+    priority: SignalDraft["priority"];
+    sourceType: SignalDraft["sourceType"];
+    sourceCredibility: number;
+    evidenceStrength: number;
+    claimCount: number;
+    evidenceCount: number;
+    evidenceGapCount: number;
+    evidenceQuotes: string[];
+  };
+}>;
+
 export function parseEventExtractionResponse(rawContent: string): EventExtractionResponse {
   let parsed: unknown;
 
@@ -182,6 +204,55 @@ export function buildSignalDraftsFromExtraction(
       }
     ];
   });
+}
+
+export function buildSignalExtractionAuditLog({
+  documentId,
+  signalId,
+  draft
+}: Readonly<{
+  documentId: string;
+  signalId: string;
+  draft: SignalDraft;
+}>): SignalExtractionAuditLog {
+  const evidenceQuotes = uniqueEvidenceQuotes(draft);
+
+  return {
+    entityType: "Signal",
+    entityId: signalId,
+    action: "candidate_signal_extracted",
+    before: {
+      signalId: null
+    },
+    after: {
+      documentId,
+      title: draft.title,
+      status: draft.status,
+      priority: draft.priority,
+      sourceType: draft.sourceType,
+      sourceCredibility: draft.sourceCredibility,
+      evidenceStrength: draft.evidenceStrength,
+      claimCount: draft.claims.length,
+      evidenceCount: evidenceQuotes.length,
+      evidenceGapCount: draft.evidenceGaps.length,
+      evidenceQuotes
+    }
+  };
+}
+
+function uniqueEvidenceQuotes(draft: SignalDraft): string[] {
+  const quotes = new Map<string, string>();
+
+  for (const claim of draft.claims) {
+    for (const evidence of claim.evidence) {
+      const key = normalizeText(evidence.quote);
+      if (!quotes.has(key)) {
+        quotes.set(key, evidence.quote);
+      }
+    }
+  }
+
+  return Array.from(quotes.values());
 }
 
 function selectDocumentBackedEvidence(

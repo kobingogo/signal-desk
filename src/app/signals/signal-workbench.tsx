@@ -6,13 +6,21 @@ import { useFormState, useFormStatus } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { ProgressPipe } from "@/components/ui/progress-pipe";
 import { ScorePair } from "@/components/ui/score-pair";
+import { dataOriginLabels } from "@/lib/data-origin";
 import {
   getSignalStatusMeta,
   type SignalStatusCode
 } from "@/lib/domain/status";
 import { signalReviewStatusOptions } from "@/lib/review/signal-review";
+import { filterAndSortSignalRows } from "@/lib/signals/signal-row-filter";
+import {
+  defaultSignalInboxSortMode,
+  type SignalInboxSortMode
+} from "@/lib/signals/signal-inbox-sort";
 
 import {
+  generateVerificationTasksAction,
+  generateResearchCardAction,
   setSignalReviewStatusAction,
   updateSignalEditorialFieldsAction
 } from "./actions";
@@ -23,6 +31,7 @@ import {
 
 export type SignalRow = {
   id: string;
+  dataOrigin: string;
   title: string;
   summary: string;
   rawContent: string;
@@ -36,6 +45,8 @@ export type SignalRow = {
   priority: "P1" | "P2" | "P3";
   sourceCredibility: number;
   evidenceStrength: number;
+  importanceScore: number;
+  importanceExplanation: string;
   verificationProgress: number;
   whyItMatters: string;
   risks: string;
@@ -45,7 +56,15 @@ export type SignalRow = {
   evidenceGaps: string[];
   verificationTasks: string[];
   thesisTitles: string[];
+  researchCards: SignalResearchCardRow[];
   auditLogs: SignalAuditLogRow[];
+};
+
+export type SignalResearchCardRow = {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
 };
 
 export type SignalAuditLogRow = {
@@ -55,20 +74,14 @@ export type SignalAuditLogRow = {
   beforeStatus: string | null;
   afterStatus: string | null;
   editorNote: string | null;
+  sourceDocumentId: string | null;
+  evidenceCount: number | null;
   changedFields: string[];
 };
 
 type SignalWorkbenchProps = Readonly<{
   rows: SignalRow[];
 }>;
-
-type SortMode = "priority" | "freshness" | "source" | "strength";
-
-const priorityRank: Record<SignalRow["priority"], number> = {
-  P1: 1,
-  P2: 2,
-  P3: 3
-};
 
 function formatSignalType(signalType: string): string {
   const labels: Record<string, string> = {
@@ -114,9 +127,12 @@ export function SignalWorkbench({
   rows
 }: SignalWorkbenchProps): JSX.Element {
   const [sector, setSector] = useState("");
+  const [dataOrigin, setDataOrigin] = useState("");
   const [status, setStatus] = useState("__ACTIVE__");
   const [priority, setPriority] = useState("");
-  const [sortMode, setSortMode] = useState<SortMode>("priority");
+  const [sortMode, setSortMode] = useState<SignalInboxSortMode>(
+    defaultSignalInboxSortMode
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeId, setActiveId] = useState(rows[0]?.id ?? "");
 
@@ -124,32 +140,14 @@ export function SignalWorkbench({
   const activeRow = rows.find((row) => row.id === activeId) ?? rows[0];
 
   const visibleRows = useMemo(() => {
-    return rows
-      .filter((row) => !sector || row.sector === sector)
-      .filter((row) => {
-        if (!status) return true;
-        if (status === "__ACTIVE__") {
-          return row.status !== "DISPROVEN" && row.status !== "ARCHIVED";
-        }
-
-        return row.status === status;
-      })
-      .filter((row) => !priority || row.priority === priority)
-      .sort((a, b) => {
-        if (sortMode === "source") {
-          return b.sourceCredibility - a.sourceCredibility;
-        }
-        if (sortMode === "strength") {
-          return b.evidenceStrength - a.evidenceStrength;
-        }
-        if (sortMode === "freshness") {
-          return (
-            new Date(b.firstSeenAt).getTime() - new Date(a.firstSeenAt).getTime()
-          );
-        }
-        return priorityRank[a.priority] - priorityRank[b.priority];
-      });
-  }, [priority, rows, sector, sortMode, status]);
+    return filterAndSortSignalRows(rows, {
+      dataOrigin,
+      sector,
+      status,
+      priority,
+      sortMode
+    });
+  }, [dataOrigin, priority, rows, sector, sortMode, status]);
 
   function toggleSelect(id: string): void {
     setSelectedIds((current) =>
@@ -217,6 +215,20 @@ export function SignalWorkbench({
             </select>
           </div>
           <div className="field">
+            <label>数据属性</label>
+            <select
+              onChange={(event) => setDataOrigin(event.target.value)}
+              value={dataOrigin}
+            >
+              <option value="">All</option>
+              {Object.entries(dataOriginLabels).map(([origin, label]) => (
+                <option key={origin} value={origin}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
             <label>优先级</label>
             <select
               onChange={(event) => setPriority(event.target.value)}
@@ -246,10 +258,13 @@ export function SignalWorkbench({
           <div className="field">
             <label>排序</label>
             <select
-              onChange={(event) => setSortMode(event.target.value as SortMode)}
+              onChange={(event) =>
+                setSortMode(event.target.value as SignalInboxSortMode)
+              }
               value={sortMode}
             >
               <option value="priority">优先级</option>
+              <option value="importance">重要性</option>
               <option value="freshness">Freshness</option>
               <option value="source">来源可信度</option>
               <option value="strength">证据强度</option>
@@ -284,12 +299,14 @@ export function SignalWorkbench({
                 <th />
                 <th>优先级</th>
                 <th>标题</th>
+                <th>数据属性</th>
                 <th>公司 / ticker</th>
                 <th>板块</th>
                 <th>节点</th>
                 <th>类型</th>
                 <th>来源</th>
                 <th>来源可信度 / 证据强度</th>
+                <th>重要性</th>
                 <th>验证进度</th>
                 <th>状态</th>
                 <th>影响 thesis</th>
@@ -327,6 +344,12 @@ export function SignalWorkbench({
                         <span>{row.summary}</span>
                       </div>
                     </td>
+                    <td>
+                      <Badge tone={row.dataOrigin === "REAL" ? "ok" : "archive"}>
+                        {dataOriginLabels[row.dataOrigin as keyof typeof dataOriginLabels] ??
+                          row.dataOrigin}
+                      </Badge>
+                    </td>
                     <td>{row.relatedCompanies.join(" · ")}</td>
                     <td>{row.sector}</td>
                     <td>{row.industrialChainNode}</td>
@@ -337,6 +360,9 @@ export function SignalWorkbench({
                         evidenceStrength={row.evidenceStrength}
                         sourceCredibility={row.sourceCredibility}
                       />
+                    </td>
+                    <td>
+                      <span title={row.importanceExplanation}>{row.importanceScore}</span>
                     </td>
                     <td>
                       <ProgressPipe
@@ -424,6 +450,13 @@ export function SignalWorkbench({
               </div>
             </div>
             <div className="drawer-section">
+              <h3>重要性评分</h3>
+              <div className="claim">
+                <strong>{activeRow.importanceScore}</strong>
+                <span>{activeRow.importanceExplanation}</span>
+              </div>
+            </div>
+            <div className="drawer-section">
               <h3>为什么可能重要</h3>
               <p>{activeRow.whyItMatters}</p>
             </div>
@@ -433,17 +466,10 @@ export function SignalWorkbench({
               <p className="mt-2">{activeRow.unknowns}</p>
             </div>
             <SignalEditorialForm key={`editorial-${activeRow.id}`} row={activeRow} />
-            <div className="drawer-section">
-              <h3>推荐验证任务</h3>
-              <div className="task-list">
-                {activeRow.verificationTasks.map((task) => (
-                  <label className="task" key={task}>
-                    <input type="checkbox" /> <strong>{task}</strong>
-                    <span>可生成到 Verification 队列</span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <SignalVerificationTaskPanel
+              key={`verification-${activeRow.id}`}
+              row={activeRow}
+            />
             <div className="drawer-section">
               <h3>关联 thesis</h3>
               <div className="cluster">
@@ -454,6 +480,7 @@ export function SignalWorkbench({
                 ))}
               </div>
             </div>
+            <SignalResearchCardPanel key={`card-${activeRow.id}`} row={activeRow} />
             <SignalReviewForm key={`review-${activeRow.id}`} signalId={activeRow.id} />
             <SignalAuditTrail auditLogs={activeRow.auditLogs} />
           </>
@@ -462,6 +489,110 @@ export function SignalWorkbench({
         )}
       </aside>
     </section>
+  );
+}
+
+function SignalResearchCardPanel({
+  row
+}: Readonly<{ row: SignalRow }>): JSX.Element {
+  const [state, formAction] = useFormState(
+    generateResearchCardAction,
+    initialSignalReviewActionState
+  );
+  const latestCard = row.researchCards[0];
+  const canGenerate = row.status === "FORMALLY_CONFIRMED";
+
+  return (
+    <div className="drawer-section">
+      <h3>研究卡片</h3>
+      {latestCard ? (
+        <div className="claim">
+          <strong>{latestCard.title}</strong>
+          <span>
+            {latestCard.status} /{" "}
+            {new Date(latestCard.createdAt).toLocaleString("zh-CN")}
+          </span>
+          <a className="btn btn-small" href={`/research-cards/${latestCard.id}`}>
+            Open Card
+          </a>
+        </div>
+      ) : null}
+      {state.status === "success" ? (
+        <div className="form-alert form-alert-success mt-2" role="status">
+          {state.message}{" "}
+          {state.href ? (
+            <a className="text-link" href={state.href}>
+              打开卡片
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {state.status === "error" ? (
+        <div className="form-alert mt-2" role="alert">
+          {state.message}
+        </div>
+      ) : null}
+      <form action={formAction} className="mt-2">
+        <input name="signalId" type="hidden" value={row.id} />
+        <ResearchCardSubmitButton disabled={!canGenerate} />
+      </form>
+      {!canGenerate ? (
+        <p className="muted mt-2">只有正式确认的 Signal 可以生成研究卡片。</p>
+      ) : null}
+    </div>
+  );
+}
+
+function SignalVerificationTaskPanel({
+  row
+}: Readonly<{ row: SignalRow }>): JSX.Element {
+  const [state, formAction] = useFormState(
+    generateVerificationTasksAction,
+    initialSignalReviewActionState
+  );
+  const canGenerate = row.evidenceGaps.length > 0;
+
+  return (
+    <div className="drawer-section">
+      <h3>推荐验证任务</h3>
+      {row.verificationTasks.length > 0 ? (
+        <div className="task-list">
+          {row.verificationTasks.map((task) => (
+            <div className="task" key={task}>
+              <strong>{task}</strong>
+              <span>已在 Verification Queue 跟踪</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="claim">
+          <strong>暂无验证任务</strong>
+          <span>可根据证据缺口生成核验任务。</span>
+        </div>
+      )}
+      {state.status === "success" ? (
+        <div className="form-alert form-alert-success mt-2" role="status">
+          {state.message}{" "}
+          {state.href ? (
+            <a className="text-link" href={state.href}>
+              查看队列
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {state.status === "error" ? (
+        <div className="form-alert mt-2" role="alert">
+          {state.message}
+        </div>
+      ) : null}
+      <form action={formAction} className="mt-2">
+        <input name="signalId" type="hidden" value={row.id} />
+        <VerificationTaskSubmitButton disabled={!canGenerate} />
+      </form>
+      {!canGenerate ? (
+        <p className="muted mt-2">该 Signal 暂无证据缺口，无需生成验证任务。</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -610,13 +741,21 @@ function SignalAuditTrail({
                   修改字段：{auditLog.changedFields.join(" / ")}
                 </span>
               ) : null}
+              {auditLog.sourceDocumentId ? (
+                <span className="muted">
+                  来源文档：{auditLog.sourceDocumentId}
+                  {auditLog.evidenceCount === null
+                    ? ""
+                    : ` · 证据 ${auditLog.evidenceCount} 条`}
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
       ) : (
         <div className="claim">
           <strong>暂无审计记录</strong>
-          <span>后续审批或字段编辑会写入 AuditLog。</span>
+          <span>后续抽取、审批或字段编辑会写入 AuditLog。</span>
         </div>
       )}
     </div>
@@ -657,6 +796,38 @@ function EditorialSubmitButton(): JSX.Element {
   );
 }
 
+function ResearchCardSubmitButton({
+  disabled
+}: Readonly<{ disabled: boolean }>): JSX.Element {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      className="btn btn-small btn-primary"
+      disabled={disabled || pending}
+      type="submit"
+    >
+      {pending ? "Generating..." : "Generate Card"}
+    </button>
+  );
+}
+
+function VerificationTaskSubmitButton({
+  disabled
+}: Readonly<{ disabled: boolean }>): JSX.Element {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      className="btn btn-small btn-primary"
+      disabled={disabled || pending}
+      type="submit"
+    >
+      {pending ? "Generating..." : "Generate Tasks"}
+    </button>
+  );
+}
+
 function formatAuditAction(auditLog: SignalAuditLogRow): string {
   if (auditLog.action === "review_status_update") {
     const beforeLabel = auditLog.beforeStatus
@@ -671,6 +842,14 @@ function formatAuditAction(auditLog: SignalAuditLogRow): string {
 
   if (auditLog.action === "editorial_fields_update") {
     return "研究字段编辑";
+  }
+
+  if (auditLog.action === "candidate_signal_extracted") {
+    return "候选信号抽取";
+  }
+
+  if (auditLog.action === "verification_tasks_generated") {
+    return "验证任务生成";
   }
 
   return auditLog.action;

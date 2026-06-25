@@ -53,6 +53,7 @@ export default async function EditSourcePage({
                 name: source.name,
                 url: source.url,
                 type: source.type,
+                dataOrigin: source.dataOrigin,
                 credibilityScore: source.credibilityScore,
                 syncStatus: source.syncStatus,
                 enabled: source.enabled,

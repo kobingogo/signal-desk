@@ -8,6 +8,7 @@ test("parseSourceFormInput normalizes source form fields", () => {
     name: "  上海证券交易所互动易  ",
     url: "https://sns.sseinfo.com/",
     type: "EXCHANGE_QA",
+    dataOrigin: "REAL",
     credibilityScore: "86",
     syncStatus: "ACTIVE",
     enabled: "on",
@@ -20,6 +21,7 @@ test("parseSourceFormInput normalizes source form fields", () => {
     name: "上海证券交易所互动易",
     url: "https://sns.sseinfo.com/",
     type: "EXCHANGE_QA",
+    dataOrigin: "REAL",
     credibilityScore: 86,
     syncStatus: "ACTIVE",
     enabled: true,
@@ -34,6 +36,7 @@ test("parseSourceFormInput treats missing checkbox as disabled", () => {
     name: "招投标公告",
     url: "https://example.com/tenders",
     type: "PROCUREMENT",
+    dataOrigin: "EXPERIMENTAL",
     credibilityScore: "72",
     syncStatus: "DELAYED",
     coverageSectors: "商业航天",
@@ -41,6 +44,7 @@ test("parseSourceFormInput treats missing checkbox as disabled", () => {
   });
 
   assert.equal(parsed.enabled, false);
+  assert.equal(parsed.dataOrigin, "EXPERIMENTAL");
   assert.deepEqual(parsed.coverageTags, []);
 });
 
@@ -50,6 +54,7 @@ test("parseSourceFormInput rejects unsupported source form values", () => {
       name: "",
       url: "not-a-url",
       type: "UNKNOWN",
+      dataOrigin: "UNKNOWN",
       credibilityScore: "120",
       syncStatus: "ACTIVE",
       coverageSectors: ""

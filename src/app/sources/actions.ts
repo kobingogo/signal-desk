@@ -7,6 +7,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { cacheTags } from "@/lib/page-data";
 import {
+  buildSourcePresetCreateInput,
+  dedupeSourcePresetsByUrl,
+  realSourcePresets
+} from "@/lib/sources/presets";
+import {
   parseSourceFormInput,
   sourceFormDataToInput,
   type SourceFormInput
@@ -34,6 +39,7 @@ function buildSourceData(input: SourceFormInput): SourceFormInput {
     name: input.name,
     url: input.url,
     type: input.type,
+    dataOrigin: input.dataOrigin,
     credibilityScore: input.credibilityScore,
     syncStatus: input.enabled ? input.syncStatus : "DISABLED",
     enabled: input.enabled,
@@ -99,6 +105,31 @@ export async function setSourceEnabledAction(
 
   revalidatePath("/sources");
   revalidateTag(cacheTags.sources);
+}
+
+export async function installRealSourcePresetsAction(): Promise<void> {
+  const existingSources = await prisma.source.findMany({
+    select: {
+      url: true
+    }
+  });
+  const presetsToCreate = dedupeSourcePresetsByUrl(
+    realSourcePresets,
+    existingSources.map((source) => source.url)
+  );
+
+  if (presetsToCreate.length > 0) {
+    await prisma.source.createMany({
+      data: presetsToCreate.map(buildSourcePresetCreateInput),
+      skipDuplicates: true
+    });
+  }
+
+  revalidatePath("/sources");
+  revalidatePath("/scout");
+  revalidateTag(cacheTags.sources);
+  revalidateTag(cacheTags.scout);
+  redirect(`/sources?dataOrigin=REAL&presetImport=${presetsToCreate.length}`);
 }
 
 type ParseResult =

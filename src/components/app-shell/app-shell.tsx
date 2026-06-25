@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { navigationItems } from "@/lib/navigation";
+import { NavigationMenu } from "./navigation-menu";
 
 type AppShellProps = Readonly<{
   activeHref: string;
@@ -32,27 +32,7 @@ export function AppShell({
           </div>
         </Link>
 
-        <nav aria-label="Primary" className="nav">
-          {navigationItems.map((item) => {
-            const isActive =
-              item.href === activeHref ||
-              (item.href !== "/" && activeHref.startsWith(item.href));
-
-            return (
-              <Link
-                className={isActive ? "active" : undefined}
-                href={item.href}
-                key={item.href}
-              >
-                <span className="icon">{item.icon}</span>
-                <span className="nav-label">{item.label}</span>
-                {item.count === undefined ? null : (
-                  <span className="nav-count">{item.count}</span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        <NavigationMenu activeHref={activeHref} />
 
         <div className="side-footer">
           <strong>{footerTitle}</strong>

@@ -7,6 +7,8 @@ import {
 } from "@/lib/domain/status";
 import { getVerificationPageData } from "@/lib/page-data";
 
+import { VerificationResultForm } from "./verification-result-form";
+
 export const dynamic = "force-dynamic";
 
 function formatResult(result: VerificationResultCode | null): JSX.Element {
@@ -89,6 +91,7 @@ export default async function VerificationPage(): Promise<JSX.Element> {
                     <th>来源可信度</th>
                     <th>证据强度</th>
                     <th>结果</th>
+                    <th>录入</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -123,6 +126,16 @@ export default async function VerificationPage(): Promise<JSX.Element> {
                       </td>
                       <td>
                         {formatResult(task.result as VerificationResultCode | null)}
+                        {task.resultSummary ? (
+                          <p className="muted mt-2">{task.resultSummary}</p>
+                        ) : null}
+                      </td>
+                      <td>
+                        <VerificationResultForm
+                          defaultResult={task.result as VerificationResultCode | null}
+                          defaultSummary={task.resultSummary}
+                          taskId={task.id}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -155,26 +168,21 @@ export default async function VerificationPage(): Promise<JSX.Element> {
         <aside className="grid-layout drawer">
           <article className="panel">
             <div className="panel-head">
-              <h2 className="panel-title">结果录入</h2>
-              <Badge tone="new">Phase 1</Badge>
+              <h2 className="panel-title">结果录入规则</h2>
+              <Badge tone="new">AuditLog</Badge>
             </div>
-            <div className="panel-body">
-              <div className="field">
-                <label>验证结果</label>
-                <select defaultValue="保持未知">
-                  <option>保持未知</option>
-                  <option>补强</option>
-                  <option>削弱</option>
-                  <option>证伪</option>
-                </select>
+            <div className="panel-body claim-list">
+              <div className="claim">
+                <strong>逐条录入</strong>
+                <span>在任务表每一行保存验证结果，结果会写回 VerificationTask。</span>
               </div>
-              <div className="field mt-3">
-                <label>证据引用</label>
-                <textarea defaultValue="客户侧公开材料尚未出现；供应商短名单检索到相邻节点企业，但未能闭环到该公司。" />
+              <div className="claim">
+                <strong>依据摘要</strong>
+                <span>摘要必须说明公开证据如何补强、削弱、证伪，或为什么保持未知。</span>
               </div>
-              <div className="field mt-3">
-                <label>负责人备注</label>
-                <textarea defaultValue="保留 P1 到今日收盘后复核，若未新增官方材料则下调证据强度。" />
+              <div className="claim">
+                <strong>审计留痕</strong>
+                <span>每次保存都会写入 AuditLog，便于后续复盘验证过程。</span>
               </div>
             </div>
           </article>

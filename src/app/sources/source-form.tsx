@@ -2,6 +2,7 @@
 
 import { useFormState, useFormStatus } from "react-dom";
 
+import { dataOriginLabels, dataOrigins } from "@/lib/data-origin";
 import {
   sourceSyncStatusLabels,
   sourceSyncStatuses,
@@ -94,6 +95,22 @@ export function SourceForm({
             ))}
           </select>
           <FieldError message={fieldError(state.fieldErrors, "type")} />
+        </div>
+
+        <div className="field">
+          <label htmlFor="dataOrigin">数据来源属性</label>
+          <select
+            defaultValue={initialValues?.dataOrigin ?? "REAL"}
+            id="dataOrigin"
+            name="dataOrigin"
+          >
+            {dataOrigins.map((origin) => (
+              <option key={origin} value={origin}>
+                {dataOriginLabels[origin]}
+              </option>
+            ))}
+          </select>
+          <FieldError message={fieldError(state.fieldErrors, "dataOrigin")} />
         </div>
 
         <div className="field">

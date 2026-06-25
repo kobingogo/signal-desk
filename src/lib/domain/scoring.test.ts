@@ -3,7 +3,9 @@ import test from "node:test";
 
 import {
   calculateEvidenceStrength,
+  calculateSignalImportance,
   calculateSignalPriority,
+  explainSignalImportance,
   getScoreBand
 } from "./scoring";
 
@@ -41,4 +43,39 @@ test("prioritizes fresh thesis-linked weak evidence as P1", () => {
     }),
     "P1"
   );
+});
+
+test("calculates signal importance from impact, relevance and evidence", () => {
+  assert.equal(
+    calculateSignalImportance({
+      freshnessScore: 80,
+      sourceCredibility: 72,
+      evidenceStrength: 68,
+      relatedCompanyCount: 2,
+      evidenceGapCount: 1,
+      watchlistMatched: true,
+      activeThesisLinked: true,
+      contradictionCount: 0
+    }),
+    78
+  );
+});
+
+test("explains signal importance factors for editorial review", () => {
+  const explanation = explainSignalImportance({
+    freshnessScore: 80,
+    sourceCredibility: 72,
+    evidenceStrength: 68,
+    relatedCompanyCount: 2,
+    evidenceGapCount: 1,
+    watchlistMatched: true,
+    activeThesisLinked: true,
+    contradictionCount: 0
+  });
+
+  assert.match(explanation, /freshness 80/u);
+  assert.match(explanation, /source 72/u);
+  assert.match(explanation, /evidence 68/u);
+  assert.match(explanation, /watchlist matched/u);
+  assert.match(explanation, /active thesis linked/u);
 });

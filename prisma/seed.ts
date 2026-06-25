@@ -1,4 +1,5 @@
 import {
+  DataOrigin,
   PrismaClient,
   ResearchCardStatus,
   SignalPriority,
@@ -58,6 +59,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "巨潮资讯公告",
         url: "https://www.cninfo.com.cn/",
         type: SourceType.DISCLOSURE,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 86,
         syncStatus: SourceSyncStatus.ACTIVE,
         coverageSectors: ["AI 硬件", "半导体", "机器人", "商业航天"],
@@ -69,6 +71,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "互动易问答",
         url: "https://irm.cninfo.com.cn/",
         type: SourceType.EXCHANGE_QA,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 46,
         syncStatus: SourceSyncStatus.ACTIVE,
         coverageSectors: ["AI 硬件", "半导体"],
@@ -80,6 +83,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "省级项目公示聚合",
         url: "https://example.gov.cn/projects",
         type: SourceType.GOVERNMENT,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 82,
         syncStatus: SourceSyncStatus.DELAYED,
         coverageSectors: ["商业航天", "半导体"],
@@ -91,6 +95,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "招投标公告索引",
         url: "https://www.ccgp.gov.cn/",
         type: SourceType.PROCUREMENT,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 78,
         syncStatus: SourceSyncStatus.ACTIVE,
         coverageSectors: ["AI 硬件", "半导体", "机器人", "商业航天"],
@@ -102,6 +107,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "招聘岗位监测",
         url: "https://example.com/jobs",
         type: SourceType.RECRUITMENT,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 58,
         syncStatus: SourceSyncStatus.SYNCING,
         coverageSectors: ["半导体", "机器人"],
@@ -113,6 +119,7 @@ async function seedSources(): Promise<Record<string, string>> {
         name: "产业社区线索池",
         url: "https://example.com/community",
         type: SourceType.COMMUNITY,
+        dataOrigin: DataOrigin.DEMO,
         credibilityScore: 32,
         syncStatus: SourceSyncStatus.FAILED,
         coverageSectors: ["机器人", "AI 硬件"],
@@ -447,6 +454,7 @@ async function seedSignals(
     const document = await prisma.document.create({
       data: {
         sourceId: sourceIds[input.sourceName],
+        dataOrigin: DataOrigin.DEMO,
         url: `https://example.com/demo/${input.documentHash}`,
         title: input.documentTitle,
         content: input.rawContent,
@@ -457,6 +465,7 @@ async function seedSignals(
 
     const signal = await prisma.signal.create({
       data: {
+        dataOrigin: DataOrigin.DEMO,
         title: input.title,
         rawContent: input.rawContent,
         sourceType: input.sourceType,

@@ -673,6 +673,26 @@ textarea {
   font-size: 11px;
 }
 
+.inline-review-form {
+  display: grid;
+  min-width: 220px;
+  gap: 8px;
+}
+
+.inline-review-form .field {
+  gap: 4px;
+}
+
+.inline-review-form textarea {
+  min-height: 72px;
+}
+
+.text-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .audit-entry {
   display: grid;
   gap: 5px;
@@ -711,6 +731,41 @@ textarea {
   padding: 10px;
 }
 
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 8px;
+}
+
+.check-option {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  padding: 7px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.query-list {
+  display: grid;
+  gap: 7px;
+}
+
+.query-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--surface) 78%, transparent);
+  padding: 8px;
+}
+
 .source-toggle input {
   height: 16px;
   min-height: 16px;
@@ -725,6 +780,55 @@ textarea {
 .source-toggle small {
   color: var(--dim);
   font-size: 11px;
+}
+
+.digest-card-list {
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.digest-card-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--surface-2) 72%, transparent);
+  padding: 10px;
+}
+
+.digest-card-option input {
+  height: 16px;
+  min-height: 16px;
+  width: 16px;
+  margin-top: 2px;
+}
+
+.digest-card-option span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.digest-card-option strong,
+.digest-card-option small {
+  overflow-wrap: anywhere;
+}
+
+.digest-card-option small {
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.digest-output {
+  min-height: 50vh;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .empty-state {

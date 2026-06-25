@@ -7,28 +7,38 @@ import { z } from "zod";
 import {
   manualDocumentFormDataToInput,
   parseManualDocumentFormInput,
-  type ManualDocumentFormInput
+  parseUrlDocumentFormInput,
+  urlDocumentFormDataToInput,
+  type ManualDocumentFormInput,
+  type UrlDocumentFormInput
 } from "@/lib/documents/manual-document";
+import { inferDocumentDataOrigin, type DataOriginValue } from "@/lib/data-origin";
 import { prisma } from "@/lib/db";
 import {
   extractDocumentById,
   parseExtractionEnv
 } from "@/lib/extraction/document-extraction-workflow";
-import { createContentHash } from "@/lib/ingestion/document-extraction";
+import {
+  createContentHash,
+  extractHtmlDocument,
+  type ExtractedDocument
+} from "@/lib/ingestion/document-extraction";
 import { cacheTags } from "@/lib/page-data";
 
 import type { DocumentActionState } from "./document-action-state";
 
-type ParseResult =
+type ManualParseResult =
   | Readonly<{ success: true; data: ManualDocumentFormInput }>
   | Readonly<{ success: false; state: DocumentActionState }>;
 
-function validationErrorState(
-  error: z.ZodError<ManualDocumentFormInput>
-): DocumentActionState {
+type UrlParseResult =
+  | Readonly<{ success: true; data: UrlDocumentFormInput }>
+  | Readonly<{ success: false; state: DocumentActionState }>;
+
+function validationErrorState(error: z.ZodError): DocumentActionState {
   return {
     status: "error",
-    message: "请检查手动文档表单中的字段。",
+    message: "请检查文档表单中的字段。",
     fieldErrors: error.flatten().fieldErrors
   };
 }
@@ -37,6 +47,13 @@ function unknownErrorState(): DocumentActionState {
   return {
     status: "error",
     message: "保存文档失败，请稍后重试。"
+  };
+}
+
+function fetchErrorState(message: string): DocumentActionState {
+  return {
+    status: "error",
+    message
   };
 }
 
@@ -62,6 +79,7 @@ export async function createManualDocumentAction(
     if (existingDocument) {
       return duplicateErrorState(existingDocument.id);
     }
+    const dataOrigin = await resolveDocumentDataOrigin(parsed.data.sourceId, true);
 
     const createdDocument = await prisma.document.create({
       select: {
@@ -69,6 +87,7 @@ export async function createManualDocumentAction(
       },
       data: {
         sourceId: parsed.data.sourceId,
+        dataOrigin,
         url: parsed.data.url,
         title: parsed.data.title,
         content: parsed.data.content,
@@ -88,6 +107,52 @@ export async function createManualDocumentAction(
     }
 
     return unknownErrorState();
+  }
+}
+
+export async function createUrlDocumentAction(
+  _previousState: DocumentActionState,
+  formData: FormData
+): Promise<DocumentActionState> {
+  const parsed = parseUrlWithState(formData);
+  if (!parsed.success) return parsed.state;
+
+  try {
+    const fetchedDocument = await fetchUrlDocument(parsed.data.url);
+    const contentHash = createContentHash(fetchedDocument.content);
+    const existingDocument = await findExistingDocument(contentHash, fetchedDocument.url);
+
+    if (existingDocument) {
+      return duplicateErrorState(existingDocument.id);
+    }
+    const dataOrigin = await resolveDocumentDataOrigin(parsed.data.sourceId, true);
+
+    const createdDocument = await prisma.document.create({
+      select: {
+        id: true
+      },
+      data: {
+        sourceId: parsed.data.sourceId,
+        dataOrigin,
+        url: fetchedDocument.url,
+        title: fetchedDocument.title,
+        content: fetchedDocument.content,
+        contentHash,
+        publishedAt: parsed.data.publishedAt ?? fetchedDocument.publishedAt ?? null,
+        ingestionStatus: "stored",
+        ingestionError: null
+      }
+    });
+
+    revalidatePath("/documents");
+    revalidateTag(cacheTags.documents);
+    redirect(`/documents/${createdDocument.id}`);
+  } catch (error) {
+    if (isNextRedirectError(error)) {
+      throw error;
+    }
+
+    return fetchErrorState(formatUrlIntakeError(error));
   }
 }
 
@@ -146,7 +211,7 @@ async function findExistingDocument(
   });
 }
 
-function parseWithState(formData: FormData): ParseResult {
+function parseWithState(formData: FormData): ManualParseResult {
   try {
     return {
       success: true,
@@ -165,6 +230,97 @@ function parseWithState(formData: FormData): ParseResult {
       state: unknownErrorState()
     };
   }
+}
+
+function parseUrlWithState(formData: FormData): UrlParseResult {
+  try {
+    return {
+      success: true,
+      data: parseUrlDocumentFormInput(urlDocumentFormDataToInput(formData))
+    };
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return {
+        success: false,
+        state: validationErrorState(error)
+      };
+    }
+
+    return {
+      success: false,
+      state: unknownErrorState()
+    };
+  }
+}
+
+async function resolveDocumentDataOrigin(
+  sourceId: string | null,
+  submittedManually: boolean
+): Promise<DataOriginValue> {
+  if (!sourceId) {
+    return inferDocumentDataOrigin({
+      sourceOrigin: null,
+      hasSource: false,
+      submittedManually
+    });
+  }
+
+  const source = await prisma.source.findUnique({
+    where: {
+      id: sourceId
+    },
+    select: {
+      dataOrigin: true
+    }
+  });
+
+  return inferDocumentDataOrigin({
+    sourceOrigin: source?.dataOrigin,
+    hasSource: source !== null,
+    submittedManually
+  });
+}
+
+async function fetchUrlDocument(url: string): Promise<ExtractedDocument> {
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "SignalDesk/0.1 evidence-first manual URL intake"
+    },
+    signal: AbortSignal.timeout(15_000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} ${response.statusText}`);
+  }
+
+  const body = await response.text();
+  const document = extractHtmlDocument(body, url);
+
+  if (document.content.length < 20) {
+    throw new Error("READABLE_CONTENT_TOO_SHORT");
+  }
+
+  return document;
+}
+
+function formatUrlIntakeError(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "抓取 URL 失败，请检查网页是否可以公开访问。";
+  }
+
+  if (error.message === "READABLE_CONTENT_TOO_SHORT") {
+    return "抓取成功，但页面可读正文不足，建议改用手动粘贴原文。";
+  }
+
+  if (error.name === "TimeoutError" || error.message.includes("timed out")) {
+    return "抓取 URL 超时，请稍后重试，或改用手动粘贴原文。";
+  }
+
+  if (error.message.startsWith("HTTP ")) {
+    return `抓取 URL 失败：${error.message}。`;
+  }
+
+  return "抓取 URL 失败，请确认链接可公开访问，或改用手动粘贴原文。";
 }
 
 function isNextRedirectError(error: unknown): boolean {

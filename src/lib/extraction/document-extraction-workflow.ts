@@ -7,6 +7,7 @@ import {
 } from "../../../prompts/extract-events";
 import { parseServerEnv, type ServerEnv } from "../env";
 import {
+  buildSignalExtractionAuditLog,
   buildSignalDraftsFromExtraction,
   parseEventExtractionResponse,
   type ExtractionDocumentContext,
@@ -51,7 +52,7 @@ type DocumentWithSource = Document & {
 
 type ExtractionPrismaClient = Pick<
   PrismaClient,
-  "document" | "signal" | "runCard"
+  "auditLog" | "document" | "signal" | "runCard"
 >;
 
 const terminalStatuses = new Set(["extracted", "no_event", "extraction_failed"]);
@@ -300,7 +301,12 @@ async function extractDocumentByRecord(
     const createdSignalIds = [];
 
     for (const draft of drafts) {
-      const created = await createSignalFromDraft(prisma, document.id, draft);
+      const created = await createSignalFromDraft(
+        prisma,
+        document.id,
+        document.dataOrigin,
+        draft
+      );
       createdSignalIds.push(created.id);
     }
 
@@ -332,13 +338,15 @@ async function extractDocumentByRecord(
 async function createSignalFromDraft(
   prisma: ExtractionPrismaClient,
   documentId: string,
+  dataOrigin: DocumentWithSource["dataOrigin"],
   draft: SignalDraft
 ): Promise<{ id: string }> {
-  return prisma.signal.create({
+  const createdSignal = await prisma.signal.create({
     select: {
       id: true
     },
     data: {
+      dataOrigin,
       title: draft.title,
       rawContent: draft.rawContent,
       sourceType: draft.sourceType,
@@ -384,6 +392,16 @@ async function createSignalFromDraft(
       }
     }
   });
+
+  await prisma.auditLog.create({
+    data: buildSignalExtractionAuditLog({
+      documentId,
+      signalId: createdSignal.id,
+      draft
+    })
+  });
+
+  return createdSignal;
 }
 
 async function markDocument(

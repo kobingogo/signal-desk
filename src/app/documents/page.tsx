@@ -1,11 +1,13 @@
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
+import { dataOriginLabels, filterByDataOrigin } from "@/lib/data-origin";
 import { formatOptionalDateTime, formatOptionalShortDate } from "@/lib/dates";
 import { getDocumentsPageData } from "@/lib/page-data";
 
 type DocumentsPageProps = Readonly<{
   searchParams?: {
     sourceId?: string;
+    dataOrigin?: string;
   };
 }>;
 
@@ -15,14 +17,16 @@ export default async function DocumentsPage({
   searchParams
 }: DocumentsPageProps): Promise<JSX.Element> {
   const selectedSourceId = searchParams?.sourceId ?? "";
+  const selectedDataOrigin = searchParams?.dataOrigin ?? "";
 
   try {
     const [sources, documents] = await getDocumentsPageData(selectedSourceId);
+    const visibleDocuments = filterByDataOrigin(documents, selectedDataOrigin);
 
-    const pendingCount = documents.filter(
+    const pendingCount = visibleDocuments.filter(
       (document) => document.ingestionStatus === "stored"
     ).length;
-    const failedCount = documents.filter((document) =>
+    const failedCount = visibleDocuments.filter((document) =>
       document.ingestionStatus.toLowerCase().includes("failed")
     ).length;
 
@@ -39,7 +43,7 @@ export default async function DocumentsPage({
             </a>
           </>
         }
-        footerMeta={`${documents.length} documents · ${pendingCount} stored`}
+        footerMeta={`${visibleDocuments.length} documents · ${pendingCount} stored`}
         footerTitle="Document store"
         title="Documents / 原始文档库"
         subtitle="stored source text for evidence extraction"
@@ -47,7 +51,7 @@ export default async function DocumentsPage({
         <section className="grid-layout cols-4">
           <article className="panel metric">
             <div className="label">已入库文档</div>
-            <div className="value">{documents.length}</div>
+            <div className="value">{visibleDocuments.length}</div>
             <p className="muted">来自启用来源的 RSS item 或简单 HTML 页面。</p>
           </article>
           <article className="panel metric">
@@ -87,6 +91,21 @@ export default async function DocumentsPage({
                 </select>
               </div>
               <div className="field">
+                <label htmlFor="dataOrigin">数据属性</label>
+                <select
+                  defaultValue={selectedDataOrigin}
+                  id="dataOrigin"
+                  name="dataOrigin"
+                >
+                  <option value="">All data</option>
+                  {Object.entries(dataOriginLabels).map(([origin, label]) => (
+                    <option key={origin} value={origin}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
                 <label>操作</label>
                 <button className="btn" type="submit">
                   Apply Filter
@@ -99,6 +118,7 @@ export default async function DocumentsPage({
                 <thead>
                   <tr>
                     <th>文档</th>
+                    <th>数据属性</th>
                     <th>来源</th>
                     <th>发布时间</th>
                     <th>抓取时间</th>
@@ -108,14 +128,21 @@ export default async function DocumentsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {documents.length > 0 ? (
-                    documents.map((document) => (
+                  {visibleDocuments.length > 0 ? (
+                    visibleDocuments.map((document) => (
                       <tr key={document.id}>
                         <td>
                           <div className="cell-main">
                             <strong>{document.title}</strong>
                             <span>{document.url ?? "无来源 URL"}</span>
                           </div>
+                        </td>
+                        <td>
+                          <Badge
+                            tone={document.dataOrigin === "REAL" ? "ok" : "archive"}
+                          >
+                            {dataOriginLabels[document.dataOrigin]}
+                          </Badge>
                         </td>
                         <td>{document.source?.name ?? "Manual"}</td>
                         <td className="mono">
@@ -142,7 +169,7 @@ export default async function DocumentsPage({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <div className="empty-state">
                           <strong>暂无文档</strong>
                           <span>配置 Supabase 后运行 `npm run crawl:once` 入库文档。</span>

@@ -8,6 +8,7 @@ type SignalActionField = keyof SignalReviewSubmissionInput | keyof SignalEditori
 export type SignalReviewActionState = Readonly<{
   status: "idle" | "success" | "error";
   message?: string;
+  href?: string;
   fieldErrors?: Partial<Record<SignalActionField, string[]>>;
 }>;
 

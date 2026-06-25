@@ -2,31 +2,19 @@ import Link from "next/link";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { Badge } from "@/components/ui/badge";
+import {
+  buildDashboardMetrics,
+  buildDashboardWorkflowSummary
+} from "@/lib/dashboard/metrics";
+import { getDashboardPageData } from "@/lib/page-data";
 
-const metrics = [
-  {
-    label: "今日新增产业信号",
-    value: "34",
-    detail: "AI 硬件与半导体设备贡献 71% 的新增线索。"
-  },
-  {
-    label: "待验证信号",
-    value: "86",
-    detail: "其中 18 条已进入交叉验证队列。"
-  },
-  {
-    label: "确认 / 削弱 / 证伪",
-    value: "12 / 5 / 3",
-    detail: "状态变化均保留证据引用和复盘原因。"
-  },
-  {
-    label: "高优先级验证任务",
-    value: "14",
-    detail: "涉及光模块、先进封装、减速器和航天项目公示。"
-  }
-];
+export const dynamic = "force-dynamic";
 
-export default function DashboardPage(): JSX.Element {
+export default async function DashboardPage(): Promise<JSX.Element> {
+  const stats = await getDashboardPageData();
+  const metrics = buildDashboardMetrics(stats);
+  const workflowSummary = buildDashboardWorkflowSummary(stats);
+
   return (
     <AppShell
       activeHref="/"
@@ -40,9 +28,9 @@ export default function DashboardPage(): JSX.Element {
           </Link>
         </>
       }
-      footerMeta="demo data · source pulse"
+      footerMeta={workflowSummary}
       title="Dashboard / 情报驾驶舱"
-      subtitle="Phase 1 demo workspace"
+      subtitle="MVP workflow status"
     >
       <section className="grid-layout cols-4">
         {metrics.map((metric) => (
@@ -58,17 +46,18 @@ export default function DashboardPage(): JSX.Element {
         <article className="panel panel-glow">
           <div className="panel-head">
             <h2 className="panel-title">Phase 1 实现范围</h2>
-            <span className="panel-note">database-backed workbench</span>
+            <span className="panel-note">evidence-first workbench</span>
           </div>
           <div className="panel-body grid-layout">
             <p className="muted">
-              第一阶段先打通数据模型、seed 数据、Signal Inbox、Verification
-              Queue 和 Sources。LLM 提取与 Active Scout 会在后续阶段接入。
+              当前版本围绕证据链闭环工作：来源管理、文档入库、候选信号抽取、编辑审查、
+              验证任务、研究卡审查和 Markdown Digest 导出。AI 只辅助抽取与草拟，
+              最终发布仍需人工确认。
             </p>
             <div className="cluster">
               <Badge tone="new">Signal Inbox</Badge>
               <Badge tone="warn">Verification Queue</Badge>
-              <Badge tone="ok">Sources</Badge>
+              <Badge tone="ok">Research Cards</Badge>
               <Badge tone="archive">No trading advice</Badge>
             </div>
           </div>
@@ -91,6 +80,10 @@ export default function DashboardPage(): JSX.Element {
               <Link className="task" href="/sources">
                 <strong>查看公开来源管理</strong>
                 <span>区分来源可信度和证据强度。</span>
+              </Link>
+              <Link className="task" href="/digest">
+                <strong>导出人工复核 Digest</strong>
+                <span>只从 READY 研究卡生成 Markdown，便于人工复制发布。</span>
               </Link>
             </div>
           </article>
